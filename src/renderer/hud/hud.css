@@ -386,8 +386,8 @@ body.disabled #stage, body.disabled canvas { opacity: 0.35; filter: grayscale(0.
 #mh-prev { display: none; }
 /* The band's name, big and bold, on two lines when it splits well. */
 .mus-artist { flex: none; align-self: flex-start; max-width: 42%; pointer-events: none; color: #8fae5a; opacity: .85;
-  font: 900 clamp(56px, 6.4vw, 124px)/.8 "Helvetica Neue", "Arial Narrow", sans-serif; font-stretch: condensed; text-transform: uppercase; letter-spacing: -.035em;
-  overflow-wrap: anywhere; text-shadow: 0 2px 24px rgba(0,0,0,.35); animation: fadein .8s ease both; }
+  font: 900 clamp(56px, 6.4vw, 124px)/calc(0.72em - 2px) "Helvetica Neue", "Arial Narrow", sans-serif; font-stretch: condensed; text-transform: uppercase; letter-spacing: -.035em;
+  padding-top: .1em; overflow-wrap: anywhere; text-shadow: 0 2px 24px rgba(0,0,0,.35); animation: fadein .8s ease both; }
 .mus-artist:empty { display: none; }
 .src-apple #mh-prev { display: grid; }
 
