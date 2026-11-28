@@ -171,6 +171,8 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
 
   <!-- VIEW: music -->
   <section class="view" id="v-music">
+    <div class="mus-bg" id="mus-bg" aria-hidden="true"><i></i><i></i></div>
+    <aside class="mus-side" id="mus-albums"></aside>
     <div class="mus">
       <div class="mus-hero" id="mh">
         <div class="viz" id="mh-viz"></div>
@@ -178,12 +180,15 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
           <div class="lab" id="mh-src">NOW PLAYING · RADIO</div>
           <div class="mus-name" id="mh-name">Nothing playing</div>
           <div class="mus-title" id="mh-title">Choose a station or a YouTube stream below</div>
+          <div class="mus-prog" id="mh-prog"><span><i id="mh-bar"></i></span><b id="mh-time"></b></div>
           <div class="mus-ctl">
+            <button id="mh-prev" class="mnext big" title="Previous song">⏮</button>
             <button id="mh-play" class="mplay big">▶</button>
             <button id="mh-next" class="mnext big" title="Next station">⏭</button>
             <div class="mvol wide"><span>VOLUME</span><input id="mh-vol" type="range" min="0" max="100" step="1" value="30"><b id="mh-volv">30%</b></div>
           </div>
         </div>
+        <div class="mus-artist" id="mh-artist" aria-hidden="true"></div>
       </div>
       <div class="mus-cols">
         <div class="mus-col"><div class="h">RADIO</div><div id="mus-radio" class="mus-list"></div></div>
@@ -194,6 +199,7 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
       </div>
       <div class="mus-credit" id="mus-credit"></div>
     </div>
+    <aside class="mus-side" id="mus-tracks"></aside>
   </section>
 
   <!-- VIEW: agents -->
