@@ -1179,6 +1179,7 @@
     document.querySelectorAll('.view').forEach((s) => s.classList.toggle('on', s.id === 'v-' + v));
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === v));
     if (v === 'cc') resize();
+    if (v === 'music') requestAnimationFrame(() => fitArtist());
     if (v === 'history') { const c = $('chat'); c.scrollTop = c.scrollHeight; }
     if ((v === 'agents' && !machine) || v === 'settings') post({ type: 'action', name: 'ext:list' });   // the skills and servers to tick
   }
@@ -1787,7 +1788,7 @@
       `<button class="trk ${t.id === e.track ? 'on' : ''}" data-key="${esc(cur.key)}" data-id="${esc(t.id)}">${img(cur.art)}<b>${esc(t.name)}</b><i>${esc(t.artist || e.artist)} — ${esc(cur.album)}</i></button>`).join('') : '');
     const on = changed && $('mus-tracks').querySelector('.trk.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     setBackdrop(e.photo || (cur && cur.art) || '');
-    setHtml($('mh-artist'), artistLines(albums.length ? e.artist : ''));
+    if (setHtml($('mh-artist'), artistLines(albums.length ? e.artist : ''))) fitArtist();
   }
   /** "The Velveteers" → THE / VELVETEERS, "Pink Floyd" → PINK / FLOYD: split at the space nearest the middle. */
   function artistLines(name) {
@@ -1797,6 +1798,15 @@
     for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } }
     return esc(w.slice(0, best).join(' ')) + '<br>' + esc(w.slice(best).join(' '));
   }
+  /** Long names ("THE VELVETEERS") get a smaller font until both lines fit their space. */
+  function fitArtist() {
+    const el = $('mh-artist');
+    el.style.fontSize = '';
+    if (!el.textContent || !el.clientWidth) return;
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && size > 20) { size -= 2; el.style.fontSize = size + 'px'; }
+  }
+  window.addEventListener('resize', fitArtist);
   function setBackdrop(url) {
     if (url === bgUrl) return;
     bgUrl = url;

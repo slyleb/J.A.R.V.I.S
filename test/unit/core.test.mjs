@@ -504,4 +504,8 @@ test('Apple Music: "play"/"mets" requests find the library album, artist, playli
   assert.equal(find('can you play dark horse').id, '2');
   for (const no of ['mets la table', 'mets de la musique', 'play some music', 'play something', 'mets un minuteur de 10 minutes', 'joue avec moi', 'quelle heure est-il']) assert.ok(!find(no), no);
   assert.deepEqual(a.albumTracks('the velveteers|nightmare daydream').map((t) => t.id), ['1', '2']);
+  // An album with a song of the same name: "l'album" means the album, otherwise the song.
+  a.tracks.push(tr('4', 'All These Little Things', 'The Velveteers', 'A Million Knives', 1), tr('5', 'A Million Knives', 'The Velveteers', 'A Million Knives', 7));
+  assert.equal(find("mets l'album « A Million Knives » de The Velveteers").type, 'album');
+  assert.equal(find('joue A Million Knives des Velveteers').type, 'song');
 });
