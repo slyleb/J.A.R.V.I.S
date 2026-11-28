@@ -1689,6 +1689,7 @@
         case 'state': setState(e.state); break;
         case 'mode': setMode(e); break;
         case 'music': setMusic(e); break;
+        case 'music_library': setLibrary(e); break;
         case 'music_stations': musicCredit = e.credit || ''; setStations(e.stations || []); break;
         case 'youtube_presets': ytPresets = e.presets || []; renderStations(); break;
         case 'transcript': {
@@ -1751,30 +1752,75 @@
     // Music just stopped ("arrête la musique"): back to HOME from the player.
     if (stopped && !machine && body.dataset.view === 'music') showView('cc');
     const name = m.name || 'Lofi Beats', title = (m.title && m.title !== name) ? m.title : '';
-    $('n-music').textContent = musicOn ? ('· ' + (title || name)).slice(0, 34) : '';
+    const apple = musicSrc === 'apple', shown = musicOn || apple;   // a paused Apple Music song stays on screen
+    $('n-music').textContent = musicOn ? ('· ' + (apple ? name : (title || name))).slice(0, 34) : '';
     document.body.classList.toggle('music-on', musicOn);
-    $('mh-src').textContent = musicOn ? ('NOW PLAYING · ' + (musicSrc === 'youtube' ? 'YOUTUBE' : 'RADIO')) : 'NOTHING PLAYING';
-    $('mh-name').textContent = musicOn ? name : 'Choose something to play';
-    const mt = $('mh-title'); const newTitle = musicOn ? (title || (m.note || '')) : 'Pick a station or a YouTube stream below';
+    $('v-music').classList.toggle('src-apple', apple);
+    $('mh-src').textContent = shown ? ((musicOn ? 'NOW PLAYING · ' : 'PAUSED · ') + ({ youtube: 'YOUTUBE', apple: 'APPLE MUSIC' }[musicSrc] || 'RADIO')) : 'NOTHING PLAYING';
+    $('mh-name').textContent = shown ? name : 'Choose something to play';
+    const mt = $('mh-title'); const newTitle = shown ? (title || (m.note || '')) : 'Pick a station or a YouTube stream below';
     if (mt.textContent !== newTitle) { mt.classList.remove('swap'); void mt.offsetWidth; mt.classList.add('swap'); mt.textContent = newTitle; }
-    $('mh-play').textContent = musicOn ? '■' : '▶';
+    $('mh-play').textContent = musicOn ? (apple ? '❚❚' : '■') : '▶';
+    if (apple && m.dur) {
+      const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+      $('mh-bar').style.width = Math.min(100, (100 * (m.pos || 0)) / m.dur) + '%';
+      $('mh-time').textContent = `${mmss(m.pos || 0)} / ${mmss(m.dur)}`;
+    }
     if (typeof m.volume === 'number') {
       if (document.activeElement !== $('mh-vol')) { $('mh-vol').value = m.volume; $('mh-volv').textContent = m.volume + '%'; }
     }
     renderStations();
   }
   function setStations(list) { stations = list; renderStations(); }
+  const setHtml = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; return true; } return false; };
+  // Artist photo, albums (left) and tracks (right) around the player.
+  let lib = { albums: [] }, bgUrl = '', bgLayer = 0;
+  function setLibrary(e) {
+    lib = e;
+    const albums = e.albums || [];
+    const cur = albums.find((a) => a.key === e.album) || albums[0];
+    $('v-music').classList.toggle('has-lib', albums.length > 0);
+    const img = (u, cls) => (u ? `<img src="${esc(u)}" alt="" loading="lazy">` : `<span class="noart${cls || ''}"></span>`);
+    setHtml($('mus-albums'), albums.length ? `<div class="h">${e.source === 'radio' ? 'On the radio' : 'Albums'}</div>` + albums.map((a) =>
+      `<button class="alb ${a === cur && e.source === 'apple' ? 'on' : ''}" data-key="${esc(a.key)}">${img(a.art)}<b>${esc(a.album)}</b><i>${esc(a.year || e.artist || '')}</i></button>`).join('') : '');
+    const changed = setHtml($('mus-tracks'), cur && cur.tracks && cur.tracks.length ? cur.tracks.map((t) =>
+      `<button class="trk ${t.id === e.track ? 'on' : ''}" data-key="${esc(cur.key)}" data-id="${esc(t.id)}">${img(cur.art)}<b>${esc(t.name)}</b><i>${esc(t.artist || e.artist)} — ${esc(cur.album)}</i></button>`).join('') : '');
+    const on = changed && $('mus-tracks').querySelector('.trk.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+    setBackdrop(e.photo || (cur && cur.art) || '');
+    setHtml($('mh-artist'), artistLines(albums.length ? e.artist : ''));
+  }
+  /** "The Velveteers" → THE / VELVETEERS, "Pink Floyd" → PINK / FLOYD: split at the space nearest the middle. */
+  function artistLines(name) {
+    const w = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (w.length < 2) return esc(w[0] || '');
+    let best = 1, diff = Infinity;
+    for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - w.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } }
+    return esc(w.slice(0, best).join(' ')) + '<br>' + esc(w.slice(best).join(' '));
+  }
+  function setBackdrop(url) {
+    if (url === bgUrl) return;
+    bgUrl = url;
+    const layers = $('mus-bg').children;
+    if (url) {   // load first, then cross-fade
+      const im = new Image();
+      im.onload = () => { if (bgUrl !== url) return; bgLayer ^= 1; layers[bgLayer].style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`; layers[bgLayer].classList.add('show'); layers[bgLayer ^ 1].classList.remove('show'); };
+      im.src = url;
+    } else { for (const l of layers) l.classList.remove('show'); }
+  }
+  $('mus-albums').addEventListener('click', (ev) => { const b = ev.target.closest('.alb'); if (b && lib.source === 'apple') post({ type: 'action', name: 'apple-album', key: b.dataset.key }); });
+  $('mus-tracks').addEventListener('click', (ev) => { const b = ev.target.closest('.trk'); if (b && lib.source === 'apple') post({ type: 'action', name: 'apple-album', key: b.dataset.key, id: b.dataset.id }); });
+  $('mh-prev').addEventListener('click', () => post({ type: 'action', name: 'music-prev' }));
   function renderStations() {
     const groups = [['favourite', 'FAVOURITES'], ['instrumental', 'INSTRUMENTAL'], ['popular', 'INDIA · POPULAR']];
-    $('mus-radio').innerHTML = groups.map(([g, title]) => {
+    setHtml($('mus-radio'), groups.map(([g, title]) => {
       const list = stations.filter((st) => (st.group || 'instrumental') === g);
       if (!list.length) return '';
       return `<div class="sub">${title}</div>` + list.map((st) => {
         const on = musicOn && musicSrc === 'radio' && st.id === musicId;
         return `<button data-id="${esc(st.id)}" class="${on ? 'on' : ''}"><span class="eq sm"><i></i><i></i><i></i></span><b>${esc(st.name)}</b><i>${esc(st.note)}</i></button>`;
       }).join('');
-    }).join('');
-    $('mus-yt').innerHTML = ytPresets.map((p) => `<button data-yt="${esc(p.id)}" class="${musicOn && musicSrc === 'youtube' && $('mh-name').textContent.includes(p.name) ? 'on' : ''}"><span class="eq sm"><i></i><i></i><i></i></span><b>${esc(p.name)}</b><i>${esc(p.note)}</i></button>`).join('');
+    }).join(''));
+    setHtml($('mus-yt'), ytPresets.map((p) => `<button data-yt="${esc(p.id)}" class="${musicOn && musicSrc === 'youtube' && $('mh-name').textContent.includes(p.name) ? 'on' : ''}"><span class="eq sm"><i></i><i></i><i></i></span><b>${esc(p.name)}</b><i>${esc(p.note)}</i></button>`).join(''));
     $('mus-credit').textContent = musicCredit;
   }
   const volInput = (ev) => { const v = Number(ev.target.value); $('mh-volv').textContent = v + '%'; post({ type: 'action', name: 'music-volume', value: v }); };

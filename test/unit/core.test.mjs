@@ -486,3 +486,22 @@ test('echo cancellation runs only while JARVIS talks or music plays, and switche
   t.mock.timers.tick(60000);
   assert.deepEqual(sent, [true, false, true, true], '"always" never switches it off');
 });
+
+test('Apple Music: "play"/"mets" requests find the library album, artist, playlist or song, and nothing else', () => {
+  const { libraryQuery } = require('../../src/main/orchestrator');
+  const { AppleMusic } = require('../../src/main/applemusic');
+  const a = new AppleMusic();
+  const tr = (id, name, artist, album, tn) => ({ id, name, artist, albumArtist: artist, album, year: 2021, tn, dn: 1, dur: 200 });
+  a.tracks = [tr('1', 'Motel #27', 'The Velveteers', 'Nightmare Daydream', 1), tr('2', 'Dark Horse', 'The Velveteers', 'Nightmare Daydream', 2), tr('3', 'Musique', 'Daft Punk', 'Musique Vol. 1', 1)];
+  a.playlists = ['Favourite Songs', 'Walk'];
+  const find = (said) => { const q = libraryQuery(said); return q && a.match(q); };
+  assert.equal(find('Jarvis, mets The Velveteers').type, 'artist');
+  assert.equal(find("mets l'album Nightmare Daydream s'il te plaît").type, 'album');
+  assert.equal(find("mais l'album « Nightmare Daydream »").type, 'album');   // as Scribe heard it
+  assert.equal(find('play my playlist walk').name, 'Walk');
+  assert.equal(find('mets mes favoris').name, 'Favourite Songs');
+  assert.equal(find('joue Motel 27 des Velveteers').id, '1');
+  assert.equal(find('can you play dark horse').id, '2');
+  for (const no of ['mets la table', 'mets de la musique', 'play some music', 'play something', 'mets un minuteur de 10 minutes', 'joue avec moi', 'quelle heure est-il']) assert.ok(!find(no), no);
+  assert.deepEqual(a.albumTracks('the velveteers|nightmare daydream').map((t) => t.id), ['1', '2']);
+});

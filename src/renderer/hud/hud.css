@@ -351,6 +351,45 @@ body.disabled #stage, body.disabled canvas { opacity: 0.35; filter: grayscale(0.
 #v-music .mus-yt-ctl, #v-music .mus-hint { flex: none; }
 #v-music .mus-credit { flex: none; padding-bottom: 0; }
 #v-music #mus-yt { flex: 0 1 auto; }
+/* Artist photo behind the player, fading to the desktop in an oval; albums left, tracks right. */
+.mus-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.mus-bg i { position: absolute; inset: 0; background: center 30% / cover no-repeat; opacity: 0; transition: opacity 1.2s ease;
+  -webkit-mask-image: radial-gradient(ellipse 42% 58% at 50% 50%, #000 25%, rgba(0,0,0,.45) 60%, transparent 100%); mask-image: radial-gradient(ellipse 42% 58% at 50% 50%, #000 25%, rgba(0,0,0,.45) 60%, transparent 100%); }
+.mus-bg i.show { opacity: .42; }
+#v-music > .mus, #v-music > .mus-side { position: relative; z-index: 1; }
+#v-music .mus-side { display: none; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+#v-music.has-lib.on { grid-template-columns: 230px minmax(0, 1fr) 300px; column-gap: 36px; }
+#v-music.has-lib .mus-side { display: flex; flex-direction: column; }
+#v-music.has-lib .mus-side:empty { visibility: hidden; }
+.mus-side .h { font: 500 13px var(--sans); color: var(--text); letter-spacing: .04em; margin: 0 0 12px; }
+#mus-albums { padding-top: 150px; }
+.alb { display: block; text-align: left; border: 0; background: transparent; padding: 0; margin-bottom: 26px; cursor: pointer; color: var(--muted); animation: fadein .5s ease both; }
+.alb img, .alb .noart { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; background: rgba(var(--rgb), .06); box-shadow: 0 10px 30px rgba(0,0,0,.45); transition: transform .25s, box-shadow .25s; }
+.alb:hover img { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(0,0,0,.55), 0 0 0 1px var(--line2); }
+.alb b { display: block; margin-top: 9px; font: 500 13px var(--sans); color: var(--text); }
+.alb i { font-style: normal; font: 11px var(--mono); color: var(--faint); letter-spacing: .1em; }
+.alb.on b::after { content: ' ★'; color: var(--cyan); }
+.alb.on img { box-shadow: 0 10px 30px rgba(0,0,0,.45), 0 0 0 1px var(--cyan), 0 0 22px rgba(var(--rgb), calc(.35 * var(--glow))); }
+#mus-tracks { justify-content: safe center; }
+.trk { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center; text-align: left; border: 0; background: transparent; padding: 7px 6px; cursor: pointer; border-radius: 3px; animation: fadein .4s ease both; }
+.trk:hover { background: rgba(var(--rgb), .06); }
+.trk img, .trk .noart { grid-row: 1 / span 2; width: 34px; height: 34px; object-fit: cover; border-radius: 2px; background: rgba(var(--rgb), .06); }
+.trk b { font: 400 13.5px var(--sans); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trk i { font-style: normal; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trk.on b { color: var(--cyan); }
+.trk.on { background: rgba(var(--rgb), .08); }
+.mus-prog { display: none; align-items: center; gap: 12px; margin-top: 10px; max-width: 520px; }
+.mus-prog span { flex: 1; height: 2px; background: var(--hair); border-radius: 1px; overflow: hidden; }
+.mus-prog span i { display: block; height: 100%; width: 0; background: var(--cyan); transition: width 2s linear; }
+.mus-prog b { font: 400 11px var(--mono); color: var(--faint); }
+.src-apple .mus-prog { display: flex; }
+#mh-prev { display: none; }
+/* The band's name, big and bold, on two lines when it splits well. */
+.mus-artist { flex: none; align-self: flex-start; max-width: 42%; pointer-events: none; color: #8fae5a; opacity: .85;
+  font: 900 clamp(56px, 6.4vw, 124px)/.8 "Helvetica Neue", "Arial Narrow", sans-serif; font-stretch: condensed; text-transform: uppercase; letter-spacing: -.035em;
+  overflow-wrap: anywhere; text-shadow: 0 2px 24px rgba(0,0,0,.35); animation: fadein .8s ease both; }
+.mus-artist:empty { display: none; }
+.src-apple #mh-prev { display: grid; }
 
 .setup-btn { margin-top: 18px; border: 1px solid var(--cyan); background: rgba(var(--rgb), 0.08); color: var(--cyan); font: var(--lab) var(--mono); letter-spacing: 0.2em; padding: 9px 18px; cursor: pointer; }
 .setup-btn:hover { background: rgba(var(--rgb), 0.18); }

@@ -10,6 +10,7 @@ const { Wake, matches, isCommand, fold, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHR
 const Speaker = require('./speaker');
 const Music = require('./music');
 const YouTube = require('./youtube');
+const { AppleMusic, radioArt } = require('./applemusic');
 const Radar = require('./radar');
 const { SystemMonitor, EventInbox } = require('./monitors');
 const { Memory, day } = require('./memory');
@@ -75,6 +76,7 @@ const FR_MUSIC = [
   [/^(?:arrete|arreter|arretes|stoppe|stopper|coupe|couper|ferme|fermer|eteins|eteint|eteindre) (?:la |ta )?(?:musique|radio)$/, 'stop music'],
   [/^(?:(?:mets|met|mettre) )?(?:la )?(?:musique|radio) (?:en|sur) pause$|^(?:(?:mets|met|mettre) )?(?:sur |en )?pause(?: (?:la )?(?:musique|radio))?$/, 'pause music'],
   [/^(?:arrete|arreter|stoppe|stopper|coupe|couper|ferme|fermer) youtube$/, 'stop youtube'],
+  [/^(?:la )?(?:chanson|toune|piste) precedente$|^(?:(?:reviens|revenir|retourne|retourner) a )?(?:la )?(?:chanson|toune|piste) (?:d avant|precedente)$/, 'previous song'],
   [/^(?:la )?(?:chanson|toune|piste) suivante$|^(?:(?:passe|passer) a )?(?:la )?prochaine (?:chanson|toune|piste)$|^(?:passe|passer|saute|sauter|skip|skippe|skipper|change|changer) (?:de |la |cette |a la )?(?:chanson|toune|piste)(?: suivante)?$/, 'next song'],
   [/^(?:(?:mets|met|mettre) )?(?:la |le )?(?:station|poste|musique) suivante?$|^(?:(?:passe|passer) (?:a la |au ))?(?:la |le )?(?:prochaine station|prochain poste)$|^(?:change|changer|passe|passer) (?:de |la |a la |au )?(?:station|poste|musique)(?: suivante?)?$|^(?:(?:mets|met|mettre|joue|jouer) )?(?:une |un )?autre (?:musique|station|poste)$/, 'next station'],
   [new RegExp(`^${FR_PLAY} (?:de la |d'la |la |un peu de |une |des )?(?:musique|toune|tounes|radio)(?: de fond| d'ambiance)?$|^(?:je veux|j'veux|j'aimerais|je voudrais) (?:de la |d'la |un peu de )?musique$`), 'play some music'],
@@ -88,6 +90,18 @@ const FR_MUSIC = [
   [new RegExp(`^${FR_PLAY} (?:la |le |sur la |sur le |a la |au )(?:radio|station|poste) (?:de |du )?(.+)$`), (q) => `play ${q} radio station`],
   [new RegExp(`^${FR_PLAY} (.+)$`), (q) => (/\b(?:fm|radio)\b/.test(q) || /^(?:le |la |au )?\d{2,3}(?:\.\d)?$/.test(q) ? `play ${q.replace(/^(?:le|la|au) /, '')}${/\b(?:fm|radio)\b/.test(q) ? '' : ' radio'}` : null)],
 ];
+
+/** "play the velveteers", "mets l'album Nightmare Daydream", "joue ma playlist Walk" → the words after the verb,
+ *  to look up in the Apple Music library. Only a library hit plays; anything else still goes to the brain. */
+function libraryQuery(input) {
+  const t = fold(input).toLowerCase().replace(/[^\w\s'#]/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:(?:jarvis|friday|karen|edith|vision|ok|okay|hey|euh|dis moi|dis) )+/, '')
+    .replace(/(?: (?:jarvis|please|s ?'? ?il (?:te|vous) pla[iy]t|svp|stp|for me))+$/, '')
+    .replace(/^(?:can you |could you |would you |est ce que )?(?:tu peux |peux tu |tu pourrais |pourrais tu )?(?:me |nous )?/, '');
+  // "mais" and "mai": how speech-to-text often hears "mets".
+  const m = /^(?:play|put on|mets|met|mettre|mais|mai|joue|jouer|fais jouer|faire jouer|lance|lancer|ecoute|ecouter)(?: moi| nous)? (.+)$/.exec(t);
+  return m ? m[1] : null;
+}
 
 function frenchMusic(input) {
   let t = fold(input).toLowerCase().replace(/(\d),(\d)/g, '$1.$2').replace(/-/g, ' ').replace(/\.(?!\d)|[^\w\s'.]/g, ' ')
@@ -122,6 +136,9 @@ class Orchestrator extends EventEmitter {
     this.speaker = new Speaker(cfg, audio);
     this.music = new Music(cfg, audio);
     this.youtube = new YouTube(cfg.musicVolume);
+    this.apple = new AppleMusic();
+    this.musicSource = 'radio';     // what the play button resumes: 'radio' or 'apple'
+    this.radioArt = null;
     this.radar = new Radar();
     this.monitor = new SystemMonitor();
     this.inbox = new EventInbox();
@@ -167,6 +184,7 @@ class Orchestrator extends EventEmitter {
     const duck = s === 'listening' || s === 'speaking' || s === 'thinking';
     this.music.duck(duck);
     this.youtube.duck(duck);
+    this.apple?.duck(duck);
     this.updateEcho();
   }
 
@@ -176,7 +194,7 @@ class Orchestrator extends EventEmitter {
   updateEcho() {
     if (!this.ears || !this.ears.echo) return;
     const need = () => this.cfg.echoCancel === 'always' || this._state === 'thinking' || this._state === 'speaking'
-      || (this.speaker && this.speaker.isSpeaking) || (this.music && this.music.playing) || (this.youtube && this.youtube.playing);
+      || (this.speaker && this.speaker.isSpeaking) || (this.music && this.music.playing) || (this.youtube && this.youtube.playing) || (this.apple && this.apple.playing);
     clearTimeout(this.echoTimer);
     if (need()) { this.ears.echo(true); return; }
     const off = () => {
@@ -251,8 +269,19 @@ class Orchestrator extends EventEmitter {
     this.inbox.on('event', (ev) => this.handleHookEvent(ev));
 
     this.music.on('stations', () => this.sendMusicStations());
-    this.music.on('change', (playing) => { if (playing) this.youtube.stopIfPlaying(); this.sendNowPlaying(); this.updateEcho(); });
-    this.youtube.on('change', (playing) => { if (playing && this.music.playing) this.music.stop(); this.sendNowPlaying(); this.updateEcho(); });
+    this.music.on('change', (playing, st, title) => {
+      if (playing) { this.youtube.stopIfPlaying(); this.apple?.pause(); this.musicSource = 'radio'; }
+      this.sendNowPlaying(); this.updateEcho();
+      if (playing) this.lookUpRadioArt(title);
+    });
+    this.youtube.on('change', (playing) => { if (playing) { if (this.music.playing) this.music.stop(); this.apple?.pause(); } this.sendNowPlaying(); this.updateEcho(); });
+    // Apple Music, whether JARVIS or the user started it in the Music app.
+    if (this.apple) this.apple.on('change', () => {
+      if (this.apple.playing) { if (this.music.playing) this.music.stop(); this.youtube.stopIfPlaying(); this.musicSource = 'apple'; }
+      this.sendNowPlaying(); this.sendMusicLibrary(); this.updateEcho();
+    });
+    if (this.apple) this.apple.on('tick', () => { if (this.musicSource === 'apple') this.sendNowPlaying(); });
+    if (this.apple) this.apple.on('library', () => this.sendMusicLibrary());
 
     this.memory.on('change', (facts) => { hud.sendRaw('memory', facts); this.sendStats(); });
     this.scheduler.on('change', (items) => hud.sendRaw('schedule', items));
@@ -452,15 +481,25 @@ class Orchestrator extends EventEmitter {
       case 'schedule-cancel': if (body.id) this.scheduler.cancel(body.id); break;
       case 'hands-permit': this.emit('hands-permit'); break;
       case 'test-voice': this.speaker.stop(); this.speaker.speak(`This is how I sound, ${this.cfg.honorific}.`); break;
-      case 'music': if (this.youtube.playing) this.youtube.stop(); else this.music.toggle(); break;
+      case 'music':
+        if (this.youtube.playing) this.youtube.stop();
+        else if (this.apple.playing) this.apple.pause();
+        else if (this.musicSource === 'apple' && this.apple.track) this.apple.resume();
+        else this.music.toggle();
+        break;
+      case 'music-prev': if (this.musicSource === 'apple') this.apple.previous(); break;
+      case 'apple-album': if (body.key) this.apple.playAlbum(String(body.key), body.id ? String(body.id) : ''); break;
       case 'youtube-play': if (body.id) this.youtube.playPreset(body.id); break;
       case 'youtube-stop': this.youtube.stop(); break;
       case 'youtube-window': this.youtube.toggleWindow(); break;
-      case 'music-next': this.music.next(); break;
+      case 'music-next': if (this.musicSource === 'apple' && this.apple.track) this.apple.next(); else this.music.next(); break;
       case 'music-select': if (body.id) this.music.select(body.id); break;
       case 'music-volume': {
         const v = Number(body.value);
-        if (!isNaN(v)) { this.music.setVolume(v / 100); this.youtube.setVolume(v / 100); C.save({ musicVolume: v / 100 }); }
+        if (isNaN(v)) break;
+        // Apple Music keeps its own volume (the Music app's slider); radio and YouTube share JARVIS's.
+        if (this.musicSource === 'apple' && !this.youtube.playing) this.apple.setVolume(v);
+        else { this.music.setVolume(v / 100); this.youtube.setVolume(v / 100); C.save({ musicVolume: v / 100 }); }
         break;
       }
       case 'watch': {
@@ -520,10 +559,35 @@ class Orchestrator extends EventEmitter {
     if (this.youtube.playing) {
       const t = this.youtube.title;
       this.hud.send('music', { playing: true, source: 'youtube', id: 'yt', name: 'YouTube · ' + t, note: 'in the YouTube mini-player', title: t, volume });
+    } else if (this.musicSource === 'apple' && this.apple?.track) {
+      const t = this.apple.track, n = this.apple.now;
+      this.hud.send('music', { playing: this.apple.playing, source: 'apple', id: t.id, name: t.name, title: [t.artist, t.album].filter(Boolean).join(' — '),
+        volume: Math.round(this.apple.volume), pos: n.pos || 0, dur: t.dur || 0 });
     } else {
       const st = this.music.current;
       this.hud.send('music', { playing: this.music.playing, source: 'radio', id: st.id, name: st.name, note: st.note, title: this.music.nowPlaying, volume });
     }
+  }
+
+  /** The player's artist photo, albums and tracks: the Apple Music artist playing, or the radio song's artist. */
+  sendMusicLibrary() {
+    if (this.musicSource === 'apple' && this.apple?.view) {
+      const v = this.apple.view, cur = this.apple.track;
+      this.hud.send('music_library', { source: 'apple', artist: v.artist, photo: v.photo, album: v.albumKey, track: cur ? cur.id : '',
+        albums: v.albums.map(({ key, album, year, art, tracks }) => ({ key, album, year, art: art || '', tracks })) });
+    } else if (this.musicSource === 'radio' && this.music.playing && this.radioArt) {
+      const a = this.radioArt;
+      this.hud.send('music_library', { source: 'radio', artist: a.artist, photo: a.photo, album: 'radio', albums: [{ key: 'radio', album: a.album, year: '', art: a.cover, tracks: [] }] });
+    } else {
+      this.hud.send('music_library', { source: '', albums: [] });
+    }
+  }
+
+  async lookUpRadioArt(title) {
+    const art = title ? await radioArt(title) : null;
+    if (title && title !== this.music.nowPlaying) return;   // the song changed meanwhile
+    this.radioArt = art;
+    this.sendMusicLibrary();
   }
 
   /** The right panel: the conversation being viewed, plus how many background jobs run, for the picker. */
@@ -546,6 +610,7 @@ class Orchestrator extends EventEmitter {
     this.sendMusicStations();
     this.sendConversation();
     this.music.loadDirectory();
+    if (this.apple) this.apple.start();
     this.radar.start();
     this.monitor.start();
     this.inbox.start();
@@ -980,14 +1045,27 @@ class Orchestrator extends EventEmitter {
         done();
       };
     }
+    const apple = this.musicSource === 'apple' && !this.youtube.playing && !!this.apple?.track;
     const has = (list) => list.some((x) => ask.includes(x));
     if (has(['play music', 'play some music', 'music on', 'start music', 'turn on music', 'put on some music', 'play background music'])) return () => { this.music.play(); done(); };
-    if (has(['stop music', 'stop the music', 'music off', 'turn off music', 'turn off the music', 'pause music', 'pause the music'])) return () => { this.music.stop(); done(); };
+    if (has(['stop music', 'stop the music', 'music off', 'turn off music', 'turn off the music', 'pause music', 'pause the music'])) return () => { if (apple) this.apple.pause(); else this.music.stop(); done(); };
+    if (apple && has(['previous song', 'previous track', 'last song', 'go back a song'])) return () => { this.apple.previous(); done(); };
+    if (apple && has(['music louder', 'turn up the music', 'music volume up'])) return () => { this.apple.setVolume(Math.min(100, this.apple.volume + 15)); done(); };
+    if (apple && has(['music quieter', 'turn down the music', 'lower the music', 'music volume down', 'music softer'])) return () => { this.apple.setVolume(Math.max(5, this.apple.volume - 15)); done(); };
     const vol = (d) => () => { const v = Math.max(0.05, Math.min(1, this.music.baseVolume + d)); this.music.setVolume(v); this.youtube.setVolume(v); C.save({ musicVolume: v }); this.sendNowPlaying(); done(); };
     if (has(['music louder', 'louder music', 'turn up the music', 'increase music volume', 'music volume up'])) return vol(0.15);
     if (has(['music quieter', 'quieter music', 'turn down the music', 'lower the music', 'decrease music volume', 'music volume down', 'music softer'])) return vol(-0.15);
-    if (has(['next song', 'next track', 'skip song', 'skip this song'])) return () => { this.music.nextTrack(); done(); };
+    if (has(['next song', 'next track', 'skip song', 'skip this song'])) return () => { if (apple) this.apple.next(); else this.music.nextTrack(); done(); };
     if (has(['next station', 'change music', 'change the music', 'next music', 'different music', 'change station'])) return () => { this.music.next(); done(); };
+    const lq = libraryQuery(t);
+    const hit = lq && this.apple && this.apple.match(lq);
+    if (hit) {
+      return async () => {
+        const ok = await this.apple.play(hit);
+        if (ok) say(`Playing ${hit.label}, ${h}.`, `Je mets ${hit.label}, ${h}.`); else say(`I could not play ${hit.label}.`, `Je n'arrive pas à jouer ${hit.label}.`);
+        done();
+      };
+    }
     if (isCommand(t, SLEEP_PHRASES)) {
       return () => {
         this.speaker.stop();
@@ -1029,4 +1107,4 @@ class Orchestrator extends EventEmitter {
   }
 }
 
-module.exports = { Orchestrator, radioQuery, frenchMusic, spokeFrench };
+module.exports = { Orchestrator, radioQuery, frenchMusic, libraryQuery, spokeFrench };
