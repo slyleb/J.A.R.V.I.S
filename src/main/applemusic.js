@@ -198,8 +198,12 @@ class AppleMusic extends EventEmitter {
     // "motel 27 des velveteers", "dark horse by the velveteers"
     const by = /^(.+?) (?:by|de|des|du|d) (.+)$/.exec(q);
     if (by) {
-      const [, song, who] = by, w = fold(who).replace(/^(?:the|les|le|la) /, '');
-      const t = this.tracks.find((x) => fold(x.name) === song && fold(x.artist).replace(/^(?:the|les|le|la) /, '').includes(w));
+      const [, name, who] = by, w = fold(who).replace(/^(?:the|les|le|la) /, '');
+      const byWho = (x) => fold(x.albumArtist || x.artist).replace(/^(?:the|les|le|la) /, '').includes(w) || fold(x.artist).replace(/^(?:the|les|le|la) /, '').includes(w);
+      // "l'album X de Y" is the album, even when it has a song of the same name.
+      const al = kind !== 'song' && this.tracks.find((x) => fold(x.album) === name && byWho(x));
+      if (al && (kind === 'album' || !this.tracks.some((x) => fold(x.name) === name && byWho(x)))) return { type: 'album', key: this.albumKey(al), label: `${al.album}, ${al.albumArtist}` };
+      const t = kind !== 'album' && this.tracks.find((x) => fold(x.name) === name && byWho(x));
       if (t) return { type: 'song', id: t.id, label: `${t.name}, ${t.artist}` };
     }
     return null;
