@@ -348,6 +348,19 @@ final class Ears: NSObject {
 
     func reset() { if running { restartTask() } }
 
+    /// Quit: hand echo cancellation back to macOS before exiting. Starting it again while the
+    /// last instance is still being torn down froze CoreAudio for the whole Mac (2026-11-29).
+    func shutdown() -> Never {
+        if running && !suspended {
+            endTask()
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            try? engine.inputNode.setVoiceProcessingEnabled(false)
+        }
+        EarsGuard.stopped()
+        exit(0)
+    }
+
     func suspend() {
         guard running, !suspended else { return }
         suspended = true
@@ -608,7 +621,7 @@ func handle(_ obj: [String: Any]) {
         if let id = (obj["id"] as? NSNumber)?.uint32Value { AudioDevices.setDefaultInput(id); AudioDevices.emitList() }
     case "transcribe_file":
         if let id = obj["id"] as? String, let path = obj["path"] as? String { transcribeFile(id: id, path: path) }
-    case "quit": exit(0)
+    case "quit": ears.shutdown()
     default: break
     }
 }
@@ -616,7 +629,7 @@ func handle(_ obj: [String: Any]) {
 var stdinPending = Data()
 FileHandle.standardInput.readabilityHandler = { h in
     let chunk = h.availableData
-    if chunk.isEmpty { exit(0) }   // parent went away
+    if chunk.isEmpty { DispatchQueue.main.async { ears.shutdown() } ; return }   // parent went away
     DispatchQueue.main.async {
         stdinPending.append(chunk)
         while let nl = stdinPending.firstIndex(of: 0x0A) {
@@ -627,9 +640,41 @@ FileHandle.standardInput.readabilityHandler = { h in
     }
 }
 
+signal(SIGTERM, SIG_IGN)
+let termSource = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+termSource.setEventHandler { ears.shutdown() }
+termSource.resume()
+
+/// Never start echo cancellation while a previous sidecar is still alive or has just let go of it.
+enum EarsGuard {
+    static let dir = NSHomeDirectory() + "/.jarvis"
+    static let pidFile = dir + "/ears.pid", stoppedFile = dir + "/ears-stopped"
+    static let settle = 3.0
+
+    static func waitForPrevious() {
+        var waitedFor = false
+        if let s = try? String(contentsOfFile: pidFile, encoding: .utf8), let pid = Int32(s.trimmingCharacters(in: .whitespacesAndNewlines)),
+           pid != getpid(), kill(pid, 0) == 0 {
+            waitedFor = true
+            log("waiting for the previous ears (pid \(pid)) to exit")
+            var n = 0
+            while kill(pid, 0) == 0 && n < 100 { usleep(100_000); n += 1 }
+        }
+        let since = waitedFor ? 0 : ((try? FileManager.default.attributesOfItem(atPath: stoppedFile))?[.modificationDate] as? Date).map { Date().timeIntervalSince($0) } ?? settle
+        if since < settle {
+            log(String(format: "letting audio settle %.1f s before echo cancellation", settle - since))
+            usleep(UInt32((settle - since) * 1_000_000))
+        }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? String(getpid()).write(toFile: pidFile, atomically: true, encoding: .utf8)
+    }
+
+    static func stopped() { FileManager.default.createFile(atPath: stoppedFile, contents: Data(String(Date().timeIntervalSince1970).utf8)) }
+}
+
 AVCaptureDevice.requestAccess(for: .audio) { micOK in
     guard micOK else { emit(["type": "error", "msg": "Microphone permission denied. Allow JARVIS in System Settings → Privacy & Security → Microphone."]); return }
-    let go = { DispatchQueue.main.async { ears.start(); AudioDevices.emitList() } }
+    let go = { DispatchQueue.global().async { EarsGuard.waitForPrevious(); DispatchQueue.main.async { ears.start(); AudioDevices.emitList() } } }
     SFSpeechRecognizer.requestAuthorization { st in
         if st != .authorized { emit(["type": "error", "msg": "Speech recognition permission denied. Allow JARVIS in System Settings → Privacy & Security → Speech Recognition."]); return }
         go()
