@@ -17,6 +17,30 @@ const PRESETS = [
   { id: 'q-ambient', name: 'Coffee shop ambience', note: 'search · ambience', url: q('coffee shop ambience jazz live') },
 ];
 
+// sl's private "music" playlist: the long noir-jazz / trip-hop mixes with 70s
+// poster covers. Each plays inside the playlist, so YouTube goes on to the next.
+const LIST = 'PLOIKGlagEnGA';
+const MIXES = [
+  ['OVumTCIuGpo', 'Cigarette Weather', 'Artists Utopia'], ['pGuvWU_1j-o', 'Silver Static Blue', 'Jazz Haze'],
+  ['TPPfSircQZU', 'Hollow Motel', 'Jazz Haze'], ['MfzVydaHYEU', 'Gold Dust Tempo', 'Enjoy Jazz'],
+  ['R8kQ6J9o9KE', 'Midnight Rendezvous', 'Jazz Vinyl Club'], ['rGN77YOxAcU', 'Static Lullaby', 'Jazz Haze'],
+  ['D_bQKBNu5fI', 'Bassline Confession', 'guna jazz'], ['DGVMFkQ5dvU', 'Bass Ritual', 'gguan musci'],
+  ['UEffVJY5klI', 'Slow Motel Reverie', 'Jazz Haze'], ['0RpQrWtXPTk', 'Cobalt Dreams', 'Artists Utopia'],
+  ['ghqbzUhjruw', 'Slow Glass Fever', 'Artists Utopia'], ['tGOl6cf2p0s', 'Toward Nothing in Particular', 'gguan musci'],
+  ['pIrMttTy1-A', 'Smoke & Velvet', 'Jazz Dark Trip-Hop Cinematic'], ['2mC-ID5Cffo', 'Noir Siren', 'gguan musci'],
+  ['bQkAKC_FkP0', 'Smoke & Vinyl', 'Dark City Jazz'], ['D_VXkxzk6lM', 'Morrow Vol 20', 'Morrow'],
+  ['FcghOxkPIsA', 'Neon Nights', 'mayi jazz'], ['TQqgNJAUHdU', 'The Blue Note Sessions', 'BeatHouse'],
+  ['McdUEmDZgNw', 'Neon Empress', 'guna jazz'], ['cumVH-9RVZk', 'City Nocturne', 'andrew sherman'],
+  ['xqBmNTlHpWk', 'Deep Avenue', 'Nocturne Beat'], ['u-TsYLxeRLc', 'As the World Fades Out', 'gguan musci'],
+  ['EpLAhiCApvM', 'Shadow Dream', 'gguan musci'], ['hJWkk1JwDyc', 'Amber Haze', 'Enjoy Jazz'],
+  ['9DfUS5g6XO0', 'Toxic Frequency', 'gguan musci'], ['VWX-L5IAihY', 'Tremolo Afterglow', 'Enjoy Jazz'],
+  ['EOtzIAv_o_M', 'Smoke & Jazz', 'VELVET STATIC'], ['F2zON9ZfuQg', 'Cruel Supremacy', 'gguan musci'],
+  ['VUHVvSTo4Sk', 'Shadow Pulse', 'gguan musci'], ['fLrYUJCRaws', 'Lowlight Confession', 'Enjoy Jazz'],
+].map(([v, name, note]) => ({
+  id: 'mix-' + v, name, note, group: '70s noir mixes',
+  url: `https://www.youtube.com/watch?v=${v}&list=${LIST}`, thumb: `https://i.ytimg.com/vi/${v}/mqdefault.jpg`,
+}));
+
 // Keeps the chosen volume applied to any <video> YouTube creates later.
 const KEEP_JS = "if(!window.__jvTimer){window.__jvTimer=setInterval(()=>{document.querySelectorAll('video').forEach(e=>{if(window.__jv!==undefined&&Math.abs(e.volume-window.__jv)>0.01)e.volume=window.__jv;})},1000)}";
 // Search page: open the first real video result.
@@ -33,13 +57,13 @@ class YouTube extends EventEmitter {
     this.autoplayFirst = false;
   }
 
-  static get presets() { return PRESETS; }
+  static get presets() { return [...PRESETS, ...MIXES]; }
 
   setVolume(v) { this.volume = Math.max(0, Math.min(1, v)); this.applyVolume(); }
   duck(on) { if (on === this.ducked) return; this.ducked = on; this.applyVolume(); }
 
   playPreset(id) {
-    const p = PRESETS.find((x) => x.id === id);
+    const p = YouTube.presets.find((x) => x.id === id);
     if (!p) return;
     this.autoplayFirst = p.url.includes('/results?');
     this.title = p.name;
