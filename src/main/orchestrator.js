@@ -550,7 +550,7 @@ class Orchestrator extends EventEmitter {
 
   sendMusicStations() {
     this.hud.send('music_stations', { stations: this.music.stations.map(({ id, name, note, group }) => ({ id, name, note, group })), credit: Music.credit });
-    this.hud.send('youtube_presets', { presets: YouTube.presets.map(({ id, name, note }) => ({ id, name, note })) });
+    this.hud.send('youtube_presets', { presets: YouTube.presets.map(({ id, name, note, group, thumb }) => ({ id, name, note, group, thumb })) });
     this.sendNowPlaying();
   }
 

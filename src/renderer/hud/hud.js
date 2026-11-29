@@ -1831,7 +1831,14 @@
         return `<button data-id="${esc(st.id)}" class="${on ? 'on' : ''}"><span class="eq sm"><i></i><i></i><i></i></span><b>${esc(st.name)}</b><i>${esc(st.note)}</i></button>`;
       }).join('');
     }).join(''));
-    setHtml($('mus-yt'), ytPresets.map((p) => `<button data-yt="${esc(p.id)}" class="${musicOn && musicSrc === 'youtube' && $('mh-name').textContent.includes(p.name) ? 'on' : ''}"><span class="eq sm"><i></i><i></i><i></i></span><b>${esc(p.name)}</b><i>${esc(p.note)}</i></button>`).join(''));
+    let lastGroup = '';
+    setHtml($('mus-yt'), ytPresets.map((p) => {
+      const head = p.group && p.group !== lastGroup ? `<div class="sub">${esc(p.group.toUpperCase())}</div>` : '';
+      lastGroup = p.group || '';
+      const on = musicOn && musicSrc === 'youtube' && $('mh-name').textContent.includes(p.name) ? 'on' : '';
+      const icon = p.thumb ? `<img class="yt-thumb" src="${esc(p.thumb)}" alt="" loading="lazy">` : '<span class="eq sm"><i></i><i></i><i></i></span>';
+      return `${head}<button data-yt="${esc(p.id)}" class="${on}${p.thumb ? ' has-thumb' : ''}">${icon}<b>${esc(p.name)}</b><i>${esc(p.note)}</i></button>`;
+    }).join(''));
     $('mus-credit').textContent = musicCredit;
   }
   const volInput = (ev) => { const v = Number(ev.target.value); $('mh-volv').textContent = v + '%'; post({ type: 'action', name: 'music-volume', value: v }); };
