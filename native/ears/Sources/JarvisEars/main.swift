@@ -348,14 +348,14 @@ final class Ears: NSObject {
 
     func reset() { if running { restartTask() } }
 
-    /// Quit: hand echo cancellation back to macOS before exiting. Starting it again while the
-    /// last instance is still being torn down froze CoreAudio for the whole Mac (2026-11-29).
+    /// Quit: stop the engine and exit, leaving echo cancellation on; macOS cleans up after the
+    /// process. Switching it off here hung in AudioDeviceDuck -> HAL plug-in (SoundSource ARK)
+    /// and froze CoreAudio for the whole Mac (2026-11-29 16:45, reproduced with SoundSource on).
     func shutdown() -> Never {
         if running && !suspended {
             endTask()
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
-            try? engine.inputNode.setVoiceProcessingEnabled(false)
         }
         EarsGuard.stopped()
         exit(0)
