@@ -1788,8 +1788,8 @@
     const changed = setHtml($('mus-tracks'), cur && cur.tracks && cur.tracks.length ? cur.tracks.map((t) =>
       `<button class="trk ${t.id === e.track ? 'on' : ''}" data-key="${esc(cur.key)}" data-id="${esc(t.id)}">${img(cur.art)}<b>${esc(t.name)}</b><i>${esc(t.artist || e.artist)} — ${esc(cur.album)}</i></button>`).join('') : '');
     const on = changed && $('mus-tracks').querySelector('.trk.on'); if (on) on.scrollIntoView({ block: 'nearest' });
-    setBackdrop(e.photo || (cur && cur.art) || '');
-    if (setHtml($('mh-artist'), artistLines(albums.length ? e.artist : ''))) fitArtist();
+    setBackdrop(e.photo || (cur && cur.art) || '', e.fallback);
+    if (setHtml($('mh-artist'), artistLines(albums.length || e.source === 'youtube' ? e.artist : ''))) fitArtist();
   }
   /** "The Velveteers" → THE / VELVETEERS, "Pink Floyd" → PINK / FLOYD: split at the space nearest the middle. */
   function artistLines(name) {
@@ -1808,13 +1808,14 @@
     while (el.scrollWidth > el.clientWidth + 1 && size > 20) { size -= 2; el.style.fontSize = size + 'px'; }
   }
   window.addEventListener('resize', fitArtist);
-  function setBackdrop(url) {
+  function setBackdrop(url, fallback) {
     if (url === bgUrl) return;
     bgUrl = url;
     const layers = $('mus-bg').children;
     if (url) {   // load first, then cross-fade
       const im = new Image();
       im.onload = () => { if (bgUrl !== url) return; bgLayer ^= 1; layers[bgLayer].style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`; layers[bgLayer].classList.add('show'); layers[bgLayer ^ 1].classList.remove('show'); };
+      im.onerror = () => { if (bgUrl === url && fallback) setBackdrop(fallback); };
       im.src = url;
     } else { for (const l of layers) l.classList.remove('show'); }
   }
