@@ -1,10 +1,12 @@
-// YouTube in a small floating "JARVIS · YouTube" window. It is plain
-// youtube.com, so YouTube's own player, ads and terms apply. The window can
-// be hidden while audio keeps playing.
+// YouTube plays in sl's own Google Chrome, in a small window of its own, so his
+// YouTube Premium sign-in applies (Google refuses sign-in inside JARVIS's
+// built-in browser). JARVIS drives that one window through AppleScript; volume
+// and search need Chrome's View > Developer > Allow JavaScript from Apple Events.
 //
 // events: 'change' (playing, title)
 const EventEmitter = require('events');
-const { BrowserWindow, screen } = require('electron');
+const { screen } = require('electron');
+const { execFile } = require('child_process');
 const { log } = require('./util');
 
 const q = (s) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s);
@@ -47,15 +49,53 @@ const KEEP_JS = "if(!window.__jvTimer){window.__jvTimer=setInterval(()=>{documen
 // Search page: open the first real video result.
 const FIRST_RESULT_JS = "(function(){let n=0;const t=setInterval(()=>{const a=[...document.querySelectorAll('a#video-title, a#video-title-link, ytd-video-renderer a#thumbnail')].find(x=>x.href&&x.href.includes('/watch'));if(a){clearInterval(t);location.href=a.href;}if(++n>40)clearInterval(t);},250);})();";
 
+/** Runs AppleScript with arguments; resolves the output, or null on error (the message goes to `err`). */
+function osa(src, args = [], err) {
+  return new Promise((resolve) => {
+    execFile('osascript', ['-e', src, ...args.map(String)], { timeout: 15000 }, (e, out) => {
+      if (e) { const m = String(e.message).split('\n').filter(Boolean).pop() || ''; if (err) err(m); resolve(null); return; }
+      resolve(String(out).trim());
+    });
+  });
+}
+const OPEN = `on run argv
+  tell application "Google Chrome"
+    set w to make new window
+    set bounds of w to {(item 2 of argv) as integer, (item 3 of argv) as integer, (item 4 of argv) as integer, (item 5 of argv) as integer}
+    set URL of active tab of w to item 1 of argv
+    return ((id of w) as text) & " " & ((id of active tab of w) as text)
+  end tell
+end run`;
+const GO = `on run argv
+  tell application "Google Chrome" to set URL of tab id ((item 3 of argv) as integer) of window id ((item 2 of argv) as integer) to item 1 of argv
+end run`;
+const URL_OF = `on run argv
+  tell application "Google Chrome" to return URL of tab id ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
+end run`;
+const RUN_JS = `on run argv
+  tell application "Google Chrome" to return execute tab id ((item 3 of argv) as integer) of window id ((item 2 of argv) as integer) javascript (item 1 of argv)
+end run`;
+const CLOSE = `on run argv
+  tell application "Google Chrome" to if exists window id ((item 1 of argv) as integer) then close window id ((item 1 of argv) as integer)
+end run`;
+const MINI = `on run argv
+  tell application "Google Chrome"
+    set w to window id ((item 1 of argv) as integer)
+    set minimized of w to not (minimized of w)
+  end tell
+end run`;
+
 class YouTube extends EventEmitter {
   constructor(volume) {
     super();
-    this.win = null;
+    this.win = null;   // { w, t }: the Chrome window and tab JARVIS plays in
     this.playing = false;
     this.title = '';
     this.volume = volume;
     this.ducked = false;
-    this.autoplayFirst = false;
+    this.videoId = '';
+    this.timer = null;
+    this.jsWarned = false;
   }
 
   /** Cover of the video playing: the full-size one, and a smaller one every video has. */
@@ -69,81 +109,81 @@ class YouTube extends EventEmitter {
   playPreset(id) {
     const p = YouTube.presets.find((x) => x.id === id);
     if (!p) return;
-    this.autoplayFirst = p.url.includes('/results?');
     this.title = p.name;
-    this.videoId = '';
-    this.load(p.url);
+    this.load(p.url, p.url.includes('/results?'));
   }
 
   playQuery(query) {
-    this.autoplayFirst = true;
-    this.videoId = '';
     this.title = query;
-    this.load(q(query));
+    this.load(q(query), true);
   }
 
-  stop() {
-    if (this.win && !this.win.isDestroyed()) { this.win.webContents.loadURL('about:blank'); this.win.hide(); }
+  async load(url, firstResult) {
+    this.videoId = '';
+    this.playing = true;
+    log(`youtube: ${url} (in Chrome)`);
+    this.emit('change', true, this.title);
+    const ok = this.win && await osa(GO, [url, this.win.w, this.win.t]) !== null;
+    if (!ok) {
+      const a = screen.getPrimaryDisplay().workArea;
+      const r = await osa(OPEN, [url, a.x + a.width - 560, a.y + a.height - 360, a.x + a.width - 20, a.y + a.height - 20], (m) => log(`youtube: chrome failed: ${m}`));
+      if (!r) { this.playing = false; this.emit('change', false, this.title); return; }
+      const [w, t] = r.split(' ');
+      this.win = { w, t };
+    }
+    // The page needs a moment before scripts can reach its <video>.
+    setTimeout(() => { if (firstResult) this.js(FIRST_RESULT_JS); this.applyVolume(); }, 2500);
+    this.watch();
+  }
+
+  /** Follows the tab: the next video in a playlist, or the window closed by hand. */
+  watch() {
+    clearInterval(this.timer);
+    this.timer = setInterval(async () => {
+      if (!this.playing || !this.win) return;
+      const url = await osa(URL_OF, [this.win.w, this.win.t]);
+      if (url === null) { this.win = null; this.stopped(); return; }
+      let v = null; try { v = new URL(url).searchParams.get('v'); } catch {}
+      if (v && v !== this.videoId) {
+        this.videoId = v;
+        const mix = MIXES.find((x) => x.id === 'mix-' + v);
+        if (mix) this.title = mix.name;
+        this.applyVolume();
+        this.emit('change', true, this.title);
+      }
+    }, 3000);
+  }
+
+  stopped() {
+    clearInterval(this.timer);
     this.playing = false;
     this.videoId = '';
     this.emit('change', false, this.title);
   }
+
+  stop() {
+    if (this.win) osa(CLOSE, [this.win.w]);
+    this.win = null;
+    this.stopped();
+  }
   stopIfPlaying() { if (this.playing) this.stop(); }
 
-  toggleWindow() {
-    this.ensure();
-    this.win.isVisible() ? this.win.hide() : this.win.showInactive();
-  }
+  toggleWindow() { if (this.win) osa(MINI, [this.win.w]); }
 
-  ensure() {
-    if (this.win && !this.win.isDestroyed()) return;
-    const area = screen.getPrimaryDisplay().workArea;
-    this.win = new BrowserWindow({
-      width: 520, height: 330, x: area.x + area.width - 540, y: area.y + area.height - 350,
-      title: 'JARVIS · YouTube', alwaysOnTop: true, show: false, backgroundColor: '#000',
-      webPreferences: { partition: 'persist:youtube', contextIsolation: true, sandbox: true, backgroundThrottling: false },
+  js(code) {
+    if (!this.win) return;
+    osa(RUN_JS, [code, this.win.w, this.win.t], (m) => {
+      if (/javascript/i.test(m) && !this.jsWarned) { this.jsWarned = true; log('youtube: Chrome blocks JavaScript from Apple Events; turn on View > Developer > Allow JavaScript from Apple Events'); }
     });
-    // Plain Chrome user agent (YouTube serves a reduced site to unknown browsers).
-    this.win.webContents.setUserAgent(this.win.webContents.getUserAgent().replace(/ (Electron|JARVIS)\/\S+/g, ''));
-    this.win.on('close', (e) => { e.preventDefault(); this.win.hide(); });
-    this.win.webContents.setWindowOpenHandler(({ url }) => { this.win.loadURL(url); return { action: 'deny' }; });
-    const onPage = () => {
-      const wc = this.win.webContents;
-      wc.executeJavaScript(KEEP_JS).catch(() => {});
-      // The video playing (a mix, or the next one once the playlist moves on): its cover is the player backdrop.
-      let v = null; try { v = new URL(wc.getURL()).searchParams.get('v'); } catch {}
-      if (v && v !== this.videoId && this.playing) {
-        this.videoId = v;
-        const mix = MIXES.find((x) => x.id === 'mix-' + v);
-        if (mix) this.title = mix.name;
-        this.emit('change', true, this.title);
-      }
-      this.applyVolume();
-      if (this.autoplayFirst && wc.getURL().includes('/results')) {
-        this.autoplayFirst = false;
-        wc.executeJavaScript(FIRST_RESULT_JS).catch(() => {});
-      }
-    };
-    this.win.webContents.on('did-finish-load', onPage);
-    this.win.webContents.on('did-navigate-in-page', onPage);
-  }
-
-  load(url) {
-    this.ensure();
-    this.win.loadURL(url);
-    this.win.showInactive();
-    this.playing = true;
-    log(`youtube: ${url}`);
-    this.emit('change', true, this.title);
   }
 
   applyVolume() {
-    if (!this.win || this.win.isDestroyed()) return;
+    if (!this.playing) return;
     const v = this.ducked ? this.volume * 0.2 : this.volume;
-    this.win.webContents.executeJavaScript(`window.__jv=${v};document.querySelectorAll('video').forEach(e=>{e.volume=${v}})`).catch(() => {});
+    this.js(`window.__jv=${v};document.querySelectorAll('video').forEach(e=>{e.volume=${v}});${KEEP_JS}`);
   }
 
-  destroy() { if (this.win && !this.win.isDestroyed()) { this.win.removeAllListeners('close'); this.win.destroy(); } }
+  destroy() { clearInterval(this.timer); }
 }
 
 module.exports = YouTube;

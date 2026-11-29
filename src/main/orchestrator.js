@@ -558,7 +558,7 @@ class Orchestrator extends EventEmitter {
     const volume = Math.round(this.music.baseVolume * 100);
     if (this.youtube.playing) {
       const t = this.youtube.title;
-      this.hud.send('music', { playing: true, source: 'youtube', id: 'yt', name: 'YouTube · ' + t, note: 'in the YouTube mini-player', title: t, volume });
+      this.hud.send('music', { playing: true, source: 'youtube', id: 'yt', name: 'YouTube · ' + t, note: 'in Chrome', title: t, volume });
     } else if (this.musicSource === 'apple' && this.apple?.track) {
       const t = this.apple.track, n = this.apple.now;
       this.hud.send('music', { playing: this.apple.playing, source: 'apple', id: t.id, name: t.name, title: [t.artist, t.album].filter(Boolean).join(' — '),
