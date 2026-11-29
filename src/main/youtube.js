@@ -58,6 +58,9 @@ class YouTube extends EventEmitter {
     this.autoplayFirst = false;
   }
 
+  /** Cover of the video playing: the full-size one, and a smaller one every video has. */
+  get art() { return this.videoId ? { photo: `https://i.ytimg.com/vi/${this.videoId}/maxresdefault.jpg`, fallback: `https://i.ytimg.com/vi/${this.videoId}/hqdefault.jpg` } : null; }
+
   static get presets() { return [...PRESETS, ...MIXES]; }
 
   setVolume(v) { this.volume = Math.max(0, Math.min(1, v)); this.applyVolume(); }
@@ -68,11 +71,13 @@ class YouTube extends EventEmitter {
     if (!p) return;
     this.autoplayFirst = p.url.includes('/results?');
     this.title = p.name;
+    this.videoId = '';
     this.load(p.url);
   }
 
   playQuery(query) {
     this.autoplayFirst = true;
+    this.videoId = '';
     this.title = query;
     this.load(q(query));
   }
@@ -80,6 +85,7 @@ class YouTube extends EventEmitter {
   stop() {
     if (this.win && !this.win.isDestroyed()) { this.win.webContents.loadURL('about:blank'); this.win.hide(); }
     this.playing = false;
+    this.videoId = '';
     this.emit('change', false, this.title);
   }
   stopIfPlaying() { if (this.playing) this.stop(); }
@@ -104,6 +110,14 @@ class YouTube extends EventEmitter {
     const onPage = () => {
       const wc = this.win.webContents;
       wc.executeJavaScript(KEEP_JS).catch(() => {});
+      // The video playing (a mix, or the next one once the playlist moves on): its cover is the player backdrop.
+      let v = null; try { v = new URL(wc.getURL()).searchParams.get('v'); } catch {}
+      if (v && v !== this.videoId && this.playing) {
+        this.videoId = v;
+        const mix = MIXES.find((x) => x.id === 'mix-' + v);
+        if (mix) this.title = mix.name;
+        this.emit('change', true, this.title);
+      }
       this.applyVolume();
       if (this.autoplayFirst && wc.getURL().includes('/results')) {
         this.autoplayFirst = false;

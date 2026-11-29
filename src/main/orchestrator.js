@@ -274,7 +274,7 @@ class Orchestrator extends EventEmitter {
       this.sendNowPlaying(); this.updateEcho();
       if (playing) this.lookUpRadioArt(title);
     });
-    this.youtube.on('change', (playing) => { if (playing) { if (this.music.playing) this.music.stop(); this.apple?.pause(); } this.sendNowPlaying(); this.updateEcho(); });
+    this.youtube.on('change', (playing) => { if (playing) { if (this.music.playing) this.music.stop(); this.apple?.pause(); } this.sendNowPlaying(); this.sendMusicLibrary(); this.updateEcho(); });
     // Apple Music, whether JARVIS or the user started it in the Music app.
     if (this.apple) this.apple.on('change', () => {
       if (this.apple.playing) { if (this.music.playing) this.music.stop(); this.youtube.stopIfPlaying(); this.musicSource = 'apple'; }
@@ -571,7 +571,9 @@ class Orchestrator extends EventEmitter {
 
   /** The player's artist photo, albums and tracks: the Apple Music artist playing, or the radio song's artist. */
   sendMusicLibrary() {
-    if (this.musicSource === 'apple' && this.apple?.view) {
+    if (this.youtube.playing && this.youtube.art) {
+      this.hud.send('music_library', { source: 'youtube', artist: this.youtube.title, ...this.youtube.art, albums: [] });
+    } else if (this.musicSource === 'apple' && this.apple?.view) {
       const v = this.apple.view, cur = this.apple.track;
       this.hud.send('music_library', { source: 'apple', artist: v.artist, photo: v.photo, album: v.albumKey, track: cur ? cur.id : '',
         albums: v.albums.map(({ key, album, year, art, tracks }) => ({ key, album, year, art: art || '', tracks })) });
