@@ -43,14 +43,21 @@ class Ears extends EventEmitter {
     });
   }
 
-  stop() { this.stopping = true; this.closeCloud(); if (this.proc) this.proc.kill(); }
+  stop() { this.stopping = true; this.closeCloud(); if (this.proc) this.quitProc(this.proc); }
 
-  /** Language or recogniser changed: start a new sidecar; mute, standby and input device carry over. */
+  /** Language or recogniser changed: start a new sidecar once the old one has let go of the mic. */
   restart() {
     const p = this.proc;
     this.proc = null;
-    if (p) p.kill();
-    this.start();
+    if (!p || p.exitCode !== null || p.signalCode !== null) { this.start(); return; }
+    p.once('exit', () => this.start());
+    this.quitProc(p);
+  }
+
+  /** Ask the sidecar to switch echo cancellation off and exit; kill it only if it doesn't within 4 s. */
+  quitProc(p) {
+    try { p.stdin.write('{"cmd":"quit"}\n'); } catch {}
+    setTimeout(() => { if (p.exitCode === null && p.signalCode === null) { log('ears: sidecar did not quit, killing it'); p.kill('SIGKILL'); } }, 4000).unref();
   }
 
   send(obj) { if (this.proc) this.proc.stdin.write(JSON.stringify(obj) + '\n'); }
