@@ -18,7 +18,7 @@ const PRESETS = [
 ];
 
 // sl's private "music" playlist: the long noir-jazz / trip-hop mixes with 70s
-// poster covers. Each plays inside the playlist, so YouTube goes on to the next.
+// poster covers, plus two deep-house mixes sl kept. Each plays inside the playlist, so YouTube goes on to the next.
 const LIST = 'PLOIKGlagEnGA';
 const MIXES = [
   ['OVumTCIuGpo', 'Cigarette Weather', 'Artists Utopia'], ['pGuvWU_1j-o', 'Silver Static Blue', 'Jazz Haze'],
@@ -32,9 +32,10 @@ const MIXES = [
   ['FcghOxkPIsA', 'Neon Nights', 'mayi jazz'], ['TQqgNJAUHdU', 'The Blue Note Sessions', 'BeatHouse'],
   ['McdUEmDZgNw', 'Neon Empress', 'guna jazz'], ['cumVH-9RVZk', 'City Nocturne', 'andrew sherman'],
   ['xqBmNTlHpWk', 'Deep Avenue', 'Nocturne Beat'], ['u-TsYLxeRLc', 'As the World Fades Out', 'gguan musci'],
-  ['EpLAhiCApvM', 'Shadow Dream', 'gguan musci'], ['hJWkk1JwDyc', 'Amber Haze', 'Enjoy Jazz'],
+  ['EpLAhiCApvM', 'Shadow Dream', 'gguan musci'], ['G-VGQ3g43mc', 'Deep Minimal 2026', 'VANTA VOID'],
+  ['hJWkk1JwDyc', 'Amber Haze', 'Enjoy Jazz'],
   ['9DfUS5g6XO0', 'Toxic Frequency', 'gguan musci'], ['VWX-L5IAihY', 'Tremolo Afterglow', 'Enjoy Jazz'],
-  ['EOtzIAv_o_M', 'Smoke & Jazz', 'VELVET STATIC'], ['F2zON9ZfuQg', 'Cruel Supremacy', 'gguan musci'],
+  ['EOtzIAv_o_M', 'Smoke & Jazz', 'VELVET STATIC'], ['o5LQCjLQOGA', 'After Dark · Hypnotic Deep House', 'DREAM SOUNDS'], ['F2zON9ZfuQg', 'Cruel Supremacy', 'gguan musci'],
   ['VUHVvSTo4Sk', 'Shadow Pulse', 'gguan musci'], ['fLrYUJCRaws', 'Lowlight Confession', 'Enjoy Jazz'],
 ].map(([v, name, note]) => ({
   id: 'mix-' + v, name, note, group: '70s noir mixes',
