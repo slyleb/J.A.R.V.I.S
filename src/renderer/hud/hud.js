@@ -1704,6 +1704,7 @@
         case 'reply': {
           const r = $('reply'), changed = r.textContent !== unmd(e.text);
           r.textContent = unmd(e.text); r.className = e.error ? 'error' : (e.text ? 'live' : '');
+          r.scrollTop = r.scrollHeight; // long answers: 4 lines show, the newest text stays in view
           if (e.text) { lastReply = e.text; localHistoryTurn(); }
           if (changed && e.text) armCaptions();
           break;
