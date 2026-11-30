@@ -12,7 +12,7 @@ const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
 const EventEmitter = require('events');
-const { log, jsonLines } = require('./util');
+const { log, jsonLines, isChinese } = require('./util');
 
 class Ears extends EventEmitter {
   constructor(cfg, binPath, vocabulary) {
@@ -128,6 +128,9 @@ class Ears extends EventEmitter {
     if (want) this.openCloud(); else this.closeCloud();
   }
 
+  /** Between Scribe segments: a space, but nothing in Chinese, which has no spaces between words. */
+  get joiner() { return isChinese(this.cfg) ? '' : ' '; }
+
   get cloudActive() { return this.cloudWanted && this.ws && this.ws.readyState === 1; }
 
   // ---------- ElevenLabs Scribe realtime ----------
@@ -148,7 +151,7 @@ class Ears extends EventEmitter {
         model_id: 'scribe_v2_realtime', audio_format: 'pcm_16000', commit_strategy: 'vad',
         vad_silence_threshold_secs: String(Math.min(3, Math.max(0.3, this.cfg.commandSilenceSeconds))), token,
       });
-      if (this.cfg.scribeLanguage !== 'auto') q.set('language_code', this.cfg.speechLocale.split('-')[0]);
+      if (this.cfg.scribeLanguage !== 'auto') q.set('language_code', scribeLanguageCode(this.cfg));
       const ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${q}`);
       this.ws = ws;
       this.cloud = { committed: '', partial: '', dropUntilCommit: false };
@@ -189,7 +192,7 @@ class Ears extends EventEmitter {
         break;
       case 'committed_transcript':
         if (c.dropUntilCommit) { c.dropUntilCommit = false; c.partial = ''; return; }
-        c.committed = [c.committed, m.text || ''].filter(Boolean).join(' ');
+        c.committed = [c.committed, m.text || ''].filter(Boolean).join(this.joiner);
         c.partial = '';
         break;
       case 'session_started': return;
@@ -197,9 +200,15 @@ class Ears extends EventEmitter {
         if (m.error) log(`ears: elevenlabs ${m.message_type}: ${m.error}`);
         return;
     }
-    const text = [c.committed, c.partial].filter(Boolean).join(' ').trim();
+    const text = [c.committed, c.partial].filter(Boolean).join(this.joiner).trim();
     if (text) this.emit('text', text, m.message_type === 'committed_transcript', true);
   }
+}
+
+/** Scribe's language_code for 'locale': the speech locale's language, and for Chinese the code Scribe
+ *  lists for Mandarin, zho (Cantonese would be yue). */
+function scribeLanguageCode(cfg) {
+  return isChinese(cfg) ? 'zho' : String(cfg.speechLocale).split('-')[0];
 }
 
 /** Words the recogniser should favour: wake words, project folder names, tool names. */
@@ -211,4 +220,4 @@ function vocabulary(cfg) {
   return [...cfg.wakeWords.map((w) => w[0].toUpperCase() + w.slice(1)), ...[...words].slice(0, 120)];
 }
 
-module.exports = { Ears, vocabulary };
+module.exports = { Ears, vocabulary, scribeLanguageCode };

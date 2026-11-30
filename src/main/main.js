@@ -392,8 +392,10 @@ async function extensionsAction(name, msg = {}) {
   } catch (e) { log(`extensions: ${name} failed: ${e.message}`); reply({ error: e.message }); }
 }
 
-const NAME_OK = /^[A-Z0-9][A-Z0-9 .'-]{1,19}$/;
-const wakeList = (v) => [...new Set(String(v || '').toLowerCase().split(',').map((w) => w.replace(/[^a-z0-9 ']/g, '').trim()).filter((w) => w.length >= 3))].slice(0, 6);
+// Names and wake words may be Chinese (墩墩): Han characters count, and a two-character Chinese word is long enough.
+const NAME_OK = /^[A-Z0-9\p{Script=Han}][A-Z0-9\p{Script=Han} .'-]{1,19}$/u;
+const HAN = /\p{Script=Han}/u;
+const wakeList = (v) => [...new Set(String(v || '').toLowerCase().split(/[,，、]/).map((w) => w.replace(/[^\p{L}\p{N} ']/gu, '').trim()).filter((w) => w.length >= (HAN.test(w) ? 2 : 3)))].slice(0, 8);
 
 /**
  * The agent that maintains JARVIS asks for a restart (scripts/maintain.sh restart) after it built an

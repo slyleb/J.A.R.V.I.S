@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const C = require('./config');
-const { log, run, clean, cutSources, SOURCES_START, paths, hhmm } = require('./util');
+const { log, run, clean, cutSources, SOURCES_START, paths, hhmm, isChinese } = require('./util');
 const { Wake, matches, isCommand, fold, WAKE_PHRASES, SLEEP_PHRASES, STANDBY_PHRASES } = require('./wake');
 const Speaker = require('./speaker');
 const Music = require('./music');
@@ -22,6 +22,7 @@ const SWITCH_TO = /^(?:(?:please |can you |could you )?(?:switch|change|swap)(?:
 
 const STOP_WORDS = ['wait', 'stop', 'hold on', 'cancel', 'never mind', 'nevermind', 'quiet', 'shut up', "that's all", 'thats all', 'enough', 'okay stop', 'ok stop'];
 const FILLERS = ['On it.', 'One moment.', 'Right away.', 'Let me see.'];
+const ZH_FILLERS = ['好的。', '稍等。', '马上。', '我看看。'];
 const ACK_MS = 1800;             // say a filler if the brain hasn't spoken by then
 const ECHO_OFF_MS = 5000;        // echo cancellation stays on this long after JARVIS and the music go quiet
 const CHECKIN_EVERY = { sometimes: 3 * 3600000, often: 90 * 60000 };
@@ -122,6 +123,65 @@ function spokeFrench(text) {
   return frenchMusic(text) !== null || /[àâçéèêëîïôûùüœ]/.test(String(text || '').toLowerCase())
     || /\b(?:je|tu|la|le|les|du|des|mets|joue|jouer|arrete|reveille|bonne|nuit|dors|merci|oui|musique|toi|chanson|toune|station suivante)\b/.test(t);
 }
+
+// ---------- Mandarin mode (speechLocale zh-*) ----------
+const CJK = /[㐀-鿿豈-﫿]/;
+
+/** "墩墩，请放点音乐吧！" → "放点音乐": punctuation, spaces next to Chinese characters, the assistant's
+ *  names and polite words at either end are dropped, so a Chinese command can be compared whole. */
+function zhCore(text, names = []) {
+  let t = String(text || '').toLowerCase().replace(/[，。！？、；：“”‘’（）《》【】…~～,.!?;:"()[\]]+/g, ' ')
+    .replace(/\s*([㐀-鿿豈-﫿])\s*/g, '$1').replace(/\s+/g, ' ').trim();
+  const lead = [...names, '嘿', '喂', '那个', '请你', '请', '麻烦你', '麻烦', '帮我', '给我'];
+  const tail = [...names, '吧', '啊', '呀', '啦', '嘛', '哦', '呢', '好吗', '好不好'];
+  for (let again = true; again;) {
+    again = false;
+    for (const w of lead) if (w && t.length > w.length && t.startsWith(w)) { t = t.slice(w.length).trim(); again = true; }
+    for (const w of tail) if (w && t.length > w.length && t.endsWith(w)) { t = t.slice(0, -w.length).trim(); again = true; }
+  }
+  return t;
+}
+
+// Chinese music and YouTube commands → the English command they mean, like FR_MUSIC. The whole (core)
+// sentence has to be the command, so "我昨天听了一首歌" still goes to the brain.
+const ZH_YT = '(?:youtube|you tube|油管)';
+const ZH_PLAY = '(?:放|播放|播|来)';
+const ZH_MUSIC = [
+  [new RegExp(`^(?:在|用|上)?${ZH_YT}上?${ZH_PLAY}(.+)$`), (q) => `play ${q} on youtube`],
+  [new RegExp(`^${ZH_PLAY}(.+?)的${ZH_YT}(?:视频)?$`), (q) => `play ${q} on youtube`],
+  [new RegExp(`^(?:关掉|关闭|关上|关|停止|停掉|停)${ZH_YT}$|^${ZH_YT}(?:关掉|关了|停|停了|停掉)$`), 'stop youtube'],
+  [/^(?:放|播放|播|来|开|打开)(?:点|一点|些|首|一首|个)?(?:音乐|歌|背景音乐|电台|收音机|广播)$|^(?:我想|我要|想)听(?:点|一点)?(?:音乐|歌)$/, 'play some music'],
+  [/^(?:关掉|关闭|关上|关|停止|停掉|停|停下|别放)(?:一下)?(?:音乐|歌|电台|收音机|广播)了?$|^(?:音乐|歌|电台|收音机|广播)(?:关掉|关了|关|停|停了|停掉|停下|停一下|别放了)$/, 'stop music'],
+  [/^暂停(?:一下)?(?:音乐|歌|电台)?$|^(?:音乐|歌|电台)暂停(?:一下)?$/, 'pause music'],
+  [/^(?:上一首|上一曲|上首|前一首)歌?$/, 'previous song'],
+  [/^(?:下一首|下一曲|下首|换一首|换首|切歌|跳过这首|跳过)歌?$/, 'next song'],
+  [/^(?:换个|换一个|下一个|换)(?:电台|台|音乐)$|^换点(?:别的)?音乐$|^换(?:一种|种)音乐$/, 'next station'],
+  [/^把?(?:音乐|歌|电台)的?(?:声音|音量)?(?:开|调|放)?(?:大声|大|高|响)(?:一点|点|些|一些)?$/, 'music louder'],
+  [/^把?(?:音乐|歌|电台)的?(?:声音|音量)?(?:开|调|放)?(?:小声|小|低|轻)(?:一点|点|些|一些)?$/, 'music quieter'],
+];
+
+function chineseMusic(core) {
+  for (const [re, to] of ZH_MUSIC) {
+    const m = re.exec(core);
+    if (!m) continue;
+    if (typeof to !== 'function') return to;
+    const q = m[1].replace(/^(?:一下|一首|一个|一点|点|首|个)/, '').trim();
+    return q ? to(q) : null;
+  }
+  return null;
+}
+
+// Compared with the whole core sentence (zhCore), never a part of it: "停" alone stops JARVIS, "停车场在哪" doesn't.
+const ZH_STOP = ['停', '停下', '停下来', '停一下', '停止', '别说了', '别说', '不要说了', '别讲了', '安静', '安静点', '安静一点', '闭嘴', '等等', '等一下', '算了', '够了'];
+const ZH_YES = ['好', '好的', '可以', '可以的', '行', '是', '是的', '对', '同意', '去', '去吧', '做', '做吧', '允许', '批准', '没问题'];
+const ZH_NO = ['不', '不要', '不行', '不用', '不可以', '不同意', '取消', '别', '拒绝', '算了'];
+const ZH_THANKS = /^(?:谢谢|多谢|谢了|感谢|太感谢了)(?:你|您)?$/;
+const ZH_NEW = ['新对话', '新的对话', '重新开始', '从头开始', '忘掉刚才', '忘记刚才', '忘了刚才', '忘掉一切'];
+const ZH_STATUS_ASKS = new Set(['进展', '进展怎么样', '现在进展怎么样', '进展如何', '有什么进展', '有进展吗', '进度', '进度怎么样', '现在进度怎么样', '进度如何',
+  '怎么样了', '做得怎么样了', '做完了吗', '好了吗', '完成了吗', '弄好了吗', '状态', '现在什么状态', '情况怎么样', '做到哪了', '到哪一步了', '你在做什么', '你在干什么']);
+const ZH_BRIEF_ASKS = new Set(['简报', '今天的简报', '今日简报', '早报', '今天的早报', '晨报', '做个简报', '来个简报', '今天有什么安排', '我今天有什么安排', '今天的安排', '今天有什么事']);
+// "换成FRIDAY", "切换到墩墩", "叫墩墩来", "让KAREN接手" → the name.
+const ZH_SWITCH_TO = /^(?:换成|换到|切换到|切换成|切到|叫|让)(.{1,20}?)(?:来|过来|接手|上来|出来)?$/;
 
 class Orchestrator extends EventEmitter {
   constructor({ cfg, brain, ears, audio, hud, found }) {
@@ -232,6 +292,9 @@ class Orchestrator extends EventEmitter {
   /** The assistant in use: JARVIS, FRIDAY, KAREN, EDITH or VISION. */
   get name() { return assistantOf(this.cfg.assistant, this.cfg).name; }
 
+  /** A fixed spoken line: the Mandarin one in Mandarin mode (speechLocale zh-*), else the English one. */
+  line(en, zh) { return isChinese(this.cfg) ? zh : en; }
+
   get isIdle() { return (this._state === 'idle' || this._state === 'muted') && !this.brain.isBusy && !this.speaker.isSpeaking; }
   // Telegram answers by message; a turn typed on another of the user's devices is read there.
   get speaksAloud() { return this.source.kind !== 'telegram' && this.source.kind !== 'peer' && this.source.kind !== 'terminal'; }
@@ -263,7 +326,7 @@ class Orchestrator extends EventEmitter {
       if (this._state !== 'booting') return;
       this.state = 'idle';
       hud.send('boot', { ok: true });
-      if (this.cfg.greetOnStart) speaker.speak(`Online, ${this.cfg.honorific}. Say wake up when you need me.`);
+      if (this.cfg.greetOnStart) speaker.speak(this.line(`Online, ${this.cfg.honorific}. Say wake up when you need me.`, `我在线了，${this.cfg.honorific}。叫我一声就行。`));
     });
 
     this.wireBrain(brain);
@@ -330,7 +393,7 @@ class Orchestrator extends EventEmitter {
       const may = this.source.kind === 'proactive' ? !this.muted && (this.awake || this.source.urgent) : this.awake;
       if (!this.speaksAloud || !may || this.disabled) return;
       if (this.spoken < this.cfg.maxSpokenSentences) { this.spoken++; speaker.speak(s); }
-      else if (this.spoken === this.cfg.maxSpokenSentences) { this.spoken++; speaker.speak(`The rest is on screen, ${this.cfg.honorific}.`); }
+      else if (this.spoken === this.cfg.maxSpokenSentences) { this.spoken++; speaker.speak(this.line(`The rest is on screen, ${this.cfg.honorific}.`, `剩下的在屏幕上，${this.cfg.honorific}。`)); }
     });
     brain.on('tool', (t) => {
       hud.send('tool', t);
@@ -354,7 +417,7 @@ class Orchestrator extends EventEmitter {
       if (isError) {
         log(`brain error: ${text}`);
         hud.send('reply', { text, error: true });
-        if (this.speaksAloud && this.awake) speaker.speak(clean(text) ? text : `Something went wrong, ${this.cfg.honorific}.`);
+        if (this.speaksAloud && this.awake) speaker.speak(clean(text) ? text : this.line(`Something went wrong, ${this.cfg.honorific}.`, `出了点问题，${this.cfg.honorific}。`));
       }
       if (this.source.kind === 'telegram') this.emit('telegram-reply', this.source.chat, this.replyText || text);
       // The sentences went out as they came; the whole text only when none did.
@@ -452,11 +515,11 @@ class Orchestrator extends EventEmitter {
   /** "switch to FRIDAY", or a click on her in the HUD. main.js builds her brain and calls switchBrain. */
   requestSwitch(id) {
     const name = assistantOf(id, this.cfg).name;
-    if (id === this.cfg.assistant) { this.speaker.speak(`I'm already here, ${this.cfg.honorific}.`); this.hud.send('assistant', { id, name }); return; }
+    if (id === this.cfg.assistant) { this.speaker.speak(this.line(`I'm already here, ${this.cfg.honorific}.`, `我一直在呢，${this.cfg.honorific}。`)); this.hud.send('assistant', { id, name }); return; }
     const wait = this.canSwitch();
     if (wait) {
       log(`assistant: ${name} has to wait until ${wait}`);
-      this.speaker.speak(`${name} can take over once ${wait}, ${this.cfg.honorific}.`);
+      this.speaker.speak(this.line(`${name} can take over once ${wait}, ${this.cfg.honorific}.`, `等${this.progress.size ? '后台任务做完' : '我说完这句'}，${name}就能接手，${this.cfg.honorific}。`));
       this.hud.send('assistant', { id: this.cfg.assistant, name: this.name });
       return;
     }
@@ -481,7 +544,7 @@ class Orchestrator extends EventEmitter {
     this.sendStats();
     this.sendConversation();
     if (brain.contextInfo) this.hud.sendRaw('context', brain.contextInfo());
-    if (!quiet && !this.disabled && !this.muted) this.speaker.speak(`${this.name} here, ${this.cfg.honorific}. ${assistantOf(this.cfg.assistant, this.cfg).hello || ''}`);
+    if (!quiet && !this.disabled && !this.muted) this.speaker.speak(this.line(`${this.name} here, ${this.cfg.honorific}. `, `${this.name}来了，${this.cfg.honorific}。`) + (assistantOf(this.cfg.assistant, this.cfg).hello || ''));
   }
 
   action(a, body = {}) {
@@ -505,7 +568,7 @@ class Orchestrator extends EventEmitter {
       case 'assistant-try': case 'assistant-memory-add': case 'assistant-memory-forget': this.emit('assistant-edit', a, body); break;
       case 'schedule-cancel': if (body.id) this.scheduler.cancel(body.id); break;
       case 'hands-permit': this.emit('hands-permit'); break;
-      case 'test-voice': this.speaker.stop(); this.speaker.speak(`This is how I sound, ${this.cfg.honorific}.`); break;
+      case 'test-voice': this.speaker.stop(); this.speaker.speak(this.line(`This is how I sound, ${this.cfg.honorific}.`, `我的声音就是这样，${this.cfg.honorific}。`)); break;
       case 'music':
         if (this.youtube.playing) this.youtube.stop();
         else if (this.apple.playing) this.apple.pause();
@@ -712,7 +775,7 @@ class Orchestrator extends EventEmitter {
       const msg = clean(ev.message).replace('Claude needs your permission to ', 'wants to ');
       this.pendingApproval = { target: name, message: msg, at: Date.now() };
       this.hud.send('notice', { text: `${name}: ${ev.message}` });
-      this.speakNow(`${spoken} ${msg}. Shall I allow it, ${this.cfg.honorific}?`);
+      this.speakNow(this.line(`${spoken} ${msg}. Shall I allow it, ${this.cfg.honorific}?`, `${name}会话请求权限：${msg}。要允许吗，${this.cfg.honorific}？`));
     } else if (ev.name === 'Stop') {
       if (!this.isWatched(ev.cwd)) return;
       const last = this.announcedAt.get(ev.cwd);
@@ -722,8 +785,8 @@ class Orchestrator extends EventEmitter {
       const r = text.indexOf('RESULT:');
       if (r >= 0) text = text.slice(r + 7).trim();
       const q = text.indexOf('QUESTION:');
-      if (q >= 0) this.speakNow(`${spoken} has a question: ${text.slice(q + 9).trim().slice(0, 220)}`);
-      else this.speakNow(`${spoken} is done. ${text.slice(0, 260)}`);
+      if (q >= 0) this.speakNow(this.line(`${spoken} has a question: `, `${name}会话有个问题：`) + text.slice(q + 9).trim().slice(0, 220));
+      else this.speakNow(this.line(`${spoken} is done. `, `${name}会话完成了。`) + text.slice(0, 260));
       this.hud.send('notice', { text: `${name} finished` });
       this.radar.scan();
     }
@@ -753,7 +816,7 @@ class Orchestrator extends EventEmitter {
     this.pendingApproval = null;
     const r = await run('/bin/sh', [path.join(paths.scripts, 'keys.sh'), p.target, yes ? 'enter' : 'escape'], { timeout: 20000 });
     log(`approval: ${yes ? 'allowed' : 'denied'} for ${p.target}: ${r.out.trim()} ${r.err.slice(0, 100)}`);
-    this.speaker.speak(r.code === 0 ? (yes ? 'Allowed.' : 'Denied.') : `I couldn't reach that terminal, ${this.cfg.honorific}.`);
+    this.speaker.speak(r.code === 0 ? (yes ? this.line('Allowed.', '已允许。') : this.line('Denied.', '已拒绝。')) : this.line(`I couldn't reach that terminal, ${this.cfg.honorific}.`, `我连不上那个终端，${this.cfg.honorific}。`));
     this.finishedTurn();
   }
 
@@ -781,7 +844,11 @@ class Orchestrator extends EventEmitter {
       this.lastActivity = Date.now();
       this.state = 'thinking';
       clearTimeout(this.remoteTimer);
-      this.remoteTimer = setTimeout(() => { this.state = 'idle'; this.speakNow(`${this.remoteTarget ? this.remoteTarget.name : 'The other computer'} hasn't answered, ${this.cfg.honorific}.`); }, 90000);
+      this.remoteTimer = setTimeout(() => {
+        this.state = 'idle';
+        this.speakNow(this.line(`${this.remoteTarget ? this.remoteTarget.name : 'The other computer'} hasn't answered, ${this.cfg.honorific}.`,
+          `${this.remoteTarget ? this.remoteTarget.name : '另一台电脑'}还没回应，${this.cfg.honorific}。`));
+      }, 90000);
       this.emit('remote-say', this.remoteTarget.id, command);
       return;
     }
@@ -793,7 +860,7 @@ class Orchestrator extends EventEmitter {
       const speak = this.speaker.speak;
       this.speaker.speak = (s) => { said.push(s); };
       try { local(); } finally { this.speaker.speak = speak; }
-      source.out({ t: 'done', text: said.join(' ') || 'Done.' });
+      source.out({ t: 'done', text: said.join(' ') || this.line('Done.', '好了。') });
       return;
     }
     if (local) { local(); return; }
@@ -823,11 +890,12 @@ class Orchestrator extends EventEmitter {
   filler() {
     if (this.fillerSpoken || this.replyText || !this.speaksAloud || !this.awake || this.disabled || this.speaker.isSpeaking) return;
     this.fillerSpoken = true;
-    this.speaker.speak(pick([...FILLERS, `One moment, ${this.cfg.honorific}.`]));
+    this.speaker.speak(pick(this.line([...FILLERS, `One moment, ${this.cfg.honorific}.`], [...ZH_FILLERS, `稍等一下，${this.cfg.honorific}。`])));
   }
 
   handOffLine(description) {
-    const line = /^\w+ing\b/i.test(description) ? `${cap(description)} now, ${this.cfg.honorific}.` : `On it, ${this.cfg.honorific}.`;
+    const line = isChinese(this.cfg) ? `好的，${this.cfg.honorific}，这就去办。`
+      : /^\w+ing\b/i.test(description) ? `${cap(description)} now, ${this.cfg.honorific}.` : `On it, ${this.cfg.honorific}.`;
     this.replyText = line;
     this.hud.send('reply', { text: line });
     if (this.speaksAloud && this.awake && !this.disabled) { this.fillerSpoken = true; this.speaker.speak(line); }
@@ -843,8 +911,11 @@ class Orchestrator extends EventEmitter {
       this.proactive(`[SCHEDULED TASK] Set up earlier by the user and due now${late > 5 ? ` (it was due ${late} minutes ago, while I was off)` : ''}:\n${it.text}\n\nDo it now. If it needs several steps, use a background agent and say one short sentence first. Tell the user the result in one or two sentences of your own. If the job says to report only changes and nothing is new, reply exactly SILENT.`, { urgent: true, label: '(scheduled)' });
       return;
     }
-    const text = it.text.replace(/[.!?]*$/, '.');
-    const line = late > 5 ? `A reminder from ${hhmmOf(it.due)}, ${this.cfg.honorific}: ${text}` : `Reminder, ${this.cfg.honorific}: ${text}`;
+    const h = this.cfg.honorific;
+    // Mandarin: a Chinese full stop, and none added after the text's own 。！？
+    const text = isChinese(this.cfg) ? it.text.trim().replace(/\.+$/, '').replace(/([^。！？!?])$/, '$1。') : it.text.replace(/[.!?]*$/, '.');
+    const line = late > 5 ? this.line(`A reminder from ${hhmmOf(it.due)}, ${h}: ${text}`, `${h}，这是${hhmmOf(it.due)}的提醒：${text}`)
+      : this.line(`Reminder, ${h}: ${text}`, `提醒一下，${h}：${text}`);
     log(`reminder: '${line}'`);
     this.memory.journal('Reminder', it.text);
     this.emit('notify', this.name, it.text);
@@ -916,7 +987,14 @@ class Orchestrator extends EventEmitter {
   statusLine() {
     const now = Date.now();
     const jobs = [...this.progress.values()];
-    const ago = (e) => { const m = Math.round((now - e.started) / 60000); return m < 1 ? 'under a minute' : m === 1 ? 'a minute' : `${m} minutes`; };
+    const minutes = (e) => Math.round((now - e.started) / 60000);
+    if (isChinese(this.cfg)) {
+      const ago = (e) => { const m = minutes(e); return m < 1 ? '不到一分钟' : `${m}分钟`; };
+      const say = (e) => e.status || (e.step ? `现在在${e.step.replace(/[.。]$/, '')}。` : '还在做。');
+      if (jobs.length === 1) return `${jobs[0].description}，已经${ago(jobs[0])}了。${say(jobs[0])}`;
+      return `有${jobs.length}个任务在跑。` + jobs.map((e) => `${e.description}：${say(e)}`).join(' ');
+    }
+    const ago = (e) => { const m = minutes(e); return m < 1 ? 'under a minute' : m === 1 ? 'a minute' : `${m} minutes`; };
     const say = (e) => e.status || (e.step ? `Right now: ${e.step.replace(/\.$/, '')}.` : 'Still working on it.');
     if (jobs.length === 1) return `${cap(jobs[0].description)}, for ${ago(jobs[0])} now. ${say(jobs[0])}`;
     return `${jobs.length} jobs are running. ` + jobs.map((e) => `${cap(e.description)}: ${say(e)}`).join(' ');
@@ -965,7 +1043,7 @@ class Orchestrator extends EventEmitter {
       this.wake.setMuted(this.muted);
       this.hud.send('mode', { disabled: false });
       this.state = this.muted ? 'muted' : 'idle';
-      this.speaker.speak(`Back online, ${this.cfg.honorific}. Say wake up when you need me.`);
+      this.speaker.speak(this.line(`Back online, ${this.cfg.honorific}. Say wake up when you need me.`, `我回来了，${this.cfg.honorific}。叫我一声就行。`));
     }
     this.emit('disabled', this.disabled);
   }
@@ -991,7 +1069,7 @@ class Orchestrator extends EventEmitter {
 
   newConversation() {
     this.brain.reset();
-    this.speaker.speak(`Starting fresh, ${this.cfg.honorific}.`);
+    this.speaker.speak(this.line(`Starting fresh, ${this.cfg.honorific}.`, `好，我们重新开始，${this.cfg.honorific}。`));
   }
 
   notice(text) {
@@ -1021,7 +1099,7 @@ class Orchestrator extends EventEmitter {
       const name = s.name.toLowerCase();
       if (![...this.watchedTargets].some((w) => name.includes(w) || s.cwd.toLowerCase().includes(w))) continue;
       const last = clean(s.last);
-      this.notice(`The ${s.name} session has finished. ${last.slice(0, 160)}`);
+      this.notice(this.line(`The ${s.name} session has finished. `, `${s.name}会话完成了。`) + last.slice(0, 160));
     }
   }
 
@@ -1030,25 +1108,31 @@ class Orchestrator extends EventEmitter {
   localIntent(c, source) {
     const t = c.toLowerCase();
     // "réveille-toi" reaches here as "wake up": the words actually heard tell the language.
-    const fr = spokeFrench(source.kind === 'voice' && this.wake?.lastText ? this.wake.lastText : c);
-    const say = (en, frText) => this.speaker.speak(fr ? frText : en);
+    const heard = source.kind === 'voice' && this.wake?.lastText ? this.wake.lastText : c;
+    const fr = spokeFrench(heard);
+    // Chinese commands are looked for only in Mandarin mode or when Chinese was said; the reply follows.
+    const zh = isChinese(this.cfg) || CJK.test(c);
+    const zhSay = isChinese(this.cfg) || CJK.test(heard);
+    const say = (en, frText, zhText) => this.speaker.speak(zhSay ? zhText : fr ? frText : en);
     const h = this.cfg.honorific;
     if (source.kind === 'telegram' || source.kind === 'peer') return null;
     const done = () => this.finishedTurn();
-    const sw = SWITCH_TO.exec(t.trim().replace(/[.!?,]+/g, ''));
+    // The core of a Chinese command (zhCore); '' when Chinese isn't in play, so no Chinese list can match.
+    const core = zh ? zhCore(c, [...(this.cfg.wakeWords || []), this.name].map((n) => String(n || '').toLowerCase())) : '';
+    const sw = SWITCH_TO.exec(t.trim().replace(/[.!?,]+/g, '')) || (core && ZH_SWITCH_TO.exec(core));
     const to = sw && findByName(sw[1].replace(/^the /, ''), this.cfg);
     if (to) return () => { this.requestSwitch(to); done(); };
     const p = this.pendingApproval;
     if (p && Date.now() - p.at < 120000) {
-      if (['yes', 'yeah', 'yep', 'allow', 'approve', 'go ahead', 'do it', 'okay', 'ok', 'sure', 'proceed'].some((w) => startsWord(t, w))) return () => this.answerApproval(true);
-      if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w))) return () => this.answerApproval(false);
+      if (['yes', 'yeah', 'yep', 'allow', 'approve', 'go ahead', 'do it', 'okay', 'ok', 'sure', 'proceed'].some((w) => startsWord(t, w)) || ZH_YES.includes(core)) return () => this.answerApproval(true);
+      if (['no', 'nope', 'deny', "don't", 'do not', 'cancel', 'stop', 'reject'].some((w) => startsWord(t, w)) || ZH_NO.includes(core)) return () => this.answerApproval(false);
     }
     const asked = t.replace(/[^a-z' ]/g, ' ').replace(/\b(jarvis|sir|please|hey|so|okay|ok)\b/g, ' ').replace(/\s+/g, ' ').trim();
-    if (this.progress.size && STATUS_ASKS.has(asked)) return () => { const line = this.statusLine(); log(`status: '${line}'`); this.speaker.speak(line); done(); };
-    if (BRIEF_ASKS.includes(asked)) return () => { done(); this.briefing(); };
-    if (STOP_WORDS.some((w) => t === w || t.startsWith(w + ' ') || t.endsWith(' ' + w))) return () => this.interrupt();
-    if (t.startsWith('thank')) return () => { this.interrupt(); this.speaker.speak(`Always, ${this.cfg.honorific}.`); };
-    if (t.includes('new conversation') || t.includes('start over') || t.includes('forget everything')) return () => { this.newConversation(); done(); };
+    if (this.progress.size && (STATUS_ASKS.has(asked) || ZH_STATUS_ASKS.has(core))) return () => { const line = this.statusLine(); log(`status: '${line}'`); this.speaker.speak(line); done(); };
+    if (BRIEF_ASKS.includes(asked) || ZH_BRIEF_ASKS.has(core)) return () => { done(); this.briefing(); };
+    if (STOP_WORDS.some((w) => t === w || t.startsWith(w + ' ') || t.endsWith(' ' + w)) || ZH_STOP.includes(core)) return () => this.interrupt();
+    if (t.startsWith('thank') || ZH_THANKS.test(core)) return () => { this.interrupt(); say(`Always, ${h}.`, `Always, ${h}.`, `不客气，${h}。`); };
+    if (t.includes('new conversation') || t.includes('start over') || t.includes('forget everything') || (core && ZH_NEW.some((w) => core.includes(w)))) return () => { this.newConversation(); done(); };
     if (matches(t, WAKE_PHRASES)) {
       return () => {
         this.speaker.stop();          // cut off the greeting or whatever was playing
@@ -1056,19 +1140,21 @@ class Orchestrator extends EventEmitter {
         this.hud.send('mode', { conversation: true });
         this.audio.chime();
         if (this.briefingDue()) { done(); this.briefing(); return; }
-        say(`Yes, ${h}?`, `Oui, ${h}?`);
+        say(`Yes, ${h}?`, `Oui, ${h}?`, `在呢，${h}？`);
         done();
       };
     }
-    const ask = frenchMusic(t) || t;   // "mets de la musique" → "play some music"
+    // "mets de la musique", "来点音乐" → "play some music"
+    const ask = frenchMusic(t) || (core && chineseMusic(core)) || t;
     const yt = /^(?:play|put on|open)\s+(.+?)\s+(?:on|from)\s+youtube$/.exec(ask);
-    if (yt) return () => { this.youtube.playQuery(yt[1]); say(`Playing ${yt[1]} on YouTube, ${h}.`, `Je mets ${yt[1]} sur YouTube, ${h}.`); done(); };
+    if (yt) return () => { this.youtube.playQuery(yt[1]); say(`Playing ${yt[1]} on YouTube, ${h}.`, `Je mets ${yt[1]} sur YouTube, ${h}.`, `在YouTube上给你放${yt[1]}，${h}。`); done(); };
     if (ask.includes('stop youtube') || ask.includes('close youtube')) return () => { this.youtube.stop(); done(); };
     const rq = radioQuery(ask);
     if (rq) {
       return async () => {
         const name = await this.music.playSearch(rq);
-        if (name) say(`Playing ${name}, ${h}.`, `Je mets ${name}, ${h}.`); else say(`I could not find a station called ${rq}.`, `Je ne trouve pas de station ${rq}.`);
+        if (name) say(`Playing ${name}, ${h}.`, `Je mets ${name}, ${h}.`, `正在放${name}，${h}。`);
+        else say(`I could not find a station called ${rq}.`, `Je ne trouve pas de station ${rq}.`, `找不到叫${rq}的电台。`);
         done();
       };
     }
@@ -1089,7 +1175,8 @@ class Orchestrator extends EventEmitter {
     if (hit) {
       return async () => {
         const ok = await this.apple.play(hit);
-        if (ok) say(`Playing ${hit.label}, ${h}.`, `Je mets ${hit.label}, ${h}.`); else say(`I could not play ${hit.label}.`, `Je n'arrive pas à jouer ${hit.label}.`);
+        if (ok) say(`Playing ${hit.label}, ${h}.`, `Je mets ${hit.label}, ${h}.`, `正在放${hit.label}，${h}。`);
+        else say(`I could not play ${hit.label}.`, `Je n'arrive pas à jouer ${hit.label}.`, `${hit.label}放不了。`);
         done();
       };
     }
@@ -1102,12 +1189,12 @@ class Orchestrator extends EventEmitter {
         this.pendingApproval = null;
         this.wake.setConversation(false);
         this.hud.send('mode', { conversation: false });
-        say(`Going quiet, ${h}.`, `Je me mets en veille, ${h}.`);
+        say(`Going quiet, ${h}.`, `Je me mets en veille, ${h}.`, `好，我先不打扰了，${h}。`);
         this.state = this.muted ? 'muted' : 'idle';
       };
     }
     if (isCommand(t, STANDBY_PHRASES)) return () => this.setStandby(true);
-    if (t.includes('full screen') || t.includes('fullscreen')) return () => { this.hud.toggleFullScreen(); done(); };
+    if (t.includes('full screen') || t.includes('fullscreen') || core.includes('全屏')) return () => { this.hud.toggleFullScreen(); done(); };
     return null;
   }
 

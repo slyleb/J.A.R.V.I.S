@@ -528,7 +528,7 @@ final class Ears: NSObject {
         let gen = generation
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
-        req.requiresOnDeviceRecognition = true
+        req.requiresOnDeviceRecognition = onDeviceOnly(recognizer)
         req.addsPunctuation = false
         req.contextualStrings = argVocab
         request = req
@@ -589,12 +589,18 @@ final class Ears: NSObject {
     }
 }
 
+/// On-device only, as always; but Chinese (zh-*) falls back to Apple's servers when this Mac has no
+/// on-device model for it, rather than hearing nothing.
+func onDeviceOnly(_ rec: SFSpeechRecognizer) -> Bool {
+    argLocale.lowercased().hasPrefix("zh") ? rec.supportsOnDeviceRecognition : true
+}
+
 // MARK: file transcription (Telegram voice notes)
 
 func transcribeFile(id: String, path: String) {
     let rec = SFSpeechRecognizer(locale: Locale(identifier: argLocale))
     let req = SFSpeechURLRecognitionRequest(url: URL(fileURLWithPath: path))
-    req.requiresOnDeviceRecognition = true
+    req.requiresOnDeviceRecognition = rec.map(onDeviceOnly) ?? true
     var done = false
     rec?.recognitionTask(with: req) { result, error in
         guard !done else { return }
