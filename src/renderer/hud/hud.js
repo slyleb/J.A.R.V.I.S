@@ -100,7 +100,7 @@
   }
   const pgeo = new THREE.BufferGeometry();
   pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pmat = new THREE.PointsMaterial({ size: 0.026, map: DOT, color: COL.cyan, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
+  const pmat = new THREE.PointsMaterial({ size: 0.034, map: DOT, color: COL.cyan, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true });
   const particles = new THREE.Points(pgeo, pmat);
   scene.add(particles);
 
@@ -1138,11 +1138,11 @@
     satGeo.attributes.position.needsUpdate = true;
 
     pmat.color.copy(cur.color); pmat.opacity = cur.opacity;
-    globeMat.color.copy(cur.color); globeMat.opacity = 0.16 * cur.opacity;
+    globeMat.color.copy(cur.color); globeMat.opacity = 0.3 * cur.opacity;
     glowMat.color.copy(cur.color); glowMat.opacity = 0.6 * cur.opacity + flash * 0.4;
     haloMat.color.copy(cur.color); haloMat.opacity = (0.36 + amp * 0.5 + flash * 0.3) * cur.opacity; halo.scale.setScalar(R * 2.56 * cur.ringScale * (1 + amp * 0.15));
     halo2Mat.color.copy(cur.color); halo2Mat.opacity = (0.42 + flash * 0.3) * cur.opacity; halo2.scale.setScalar(2.36 * cur.ringScale);
-    icoMat.color.copy(cur.color); icoMat.opacity = 0.4 * cur.opacity;
+    icoMat.color.copy(cur.color); icoMat.opacity = 0.6 * cur.opacity;
     satMat.color.copy(cur.color).lerp(COL.white, 0.5); satMat.opacity = 0.9 * cur.opacity;
     tmp.copy(cur.color).lerp(COL.white, 0.25);
     ringMats.forEach((m) => { m.color.copy(tmp); });
