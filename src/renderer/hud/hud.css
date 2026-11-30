@@ -360,6 +360,8 @@ body.disabled #stage, body.disabled canvas { opacity: 0.35; filter: grayscale(0.
 .mus-bg i { position: absolute; inset: 0; background: center 30% / cover no-repeat; opacity: 0; transition: opacity 1.2s ease;
   -webkit-mask-image: radial-gradient(ellipse 42% 58% at 50% 50%, #000 25%, rgba(0,0,0,.45) 60%, transparent 100%); mask-image: radial-gradient(ellipse 42% 58% at 50% 50%, #000 25%, rgba(0,0,0,.45) 60%, transparent 100%); }
 .mus-bg i.show { opacity: .42; }
+body:not([data-view="music"]):not([data-view="cc"]) .mus-bg, body[data-view="cc"]:not(.music-on) .mus-bg { display: none; }
+#main > .view { position: relative; z-index: 1; }
 #v-music > .mus, #v-music > .mus-side { position: relative; z-index: 1; }
 #v-music .mus-side { display: none; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 #v-music.has-lib.on { grid-template-columns: 230px minmax(0, 1fr) 300px; column-gap: 36px; }

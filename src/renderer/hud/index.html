@@ -36,6 +36,8 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
 </header>
 
 <main id="main">
+  <!-- Artist poster: behind the music view, and behind the main view while music plays. -->
+  <div class="mus-bg" id="mus-bg" aria-hidden="true"><i></i><i></i></div>
   <!-- VIEW: command center (classic blue HUD) -->
   <section class="view on" id="v-cc">
     <div id="stage"><canvas id="scene"></canvas>
@@ -171,7 +173,6 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
 
   <!-- VIEW: music -->
   <section class="view" id="v-music">
-    <div class="mus-bg" id="mus-bg" aria-hidden="true"><i></i><i></i></div>
     <aside class="mus-side" id="mus-albums"></aside>
     <div class="mus">
       <div class="mus-hero" id="mh">
