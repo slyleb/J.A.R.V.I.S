@@ -36,14 +36,14 @@
   // ---------- palette / states ----------
   const COL = {
     cyan: new THREE.Color(0x39c3ff), dim: new THREE.Color(0x1b4d73), amber: new THREE.Color(0xffb347),
-    green: new THREE.Color(0x7dffb3), red: new THREE.Color(0xff4d4d), grey: new THREE.Color(0x6b7a8a), white: new THREE.Color(0xffffff),
+    green: new THREE.Color(0x7dffb3), red: new THREE.Color(0xff4d4d), grey: new THREE.Color(0x6b7a8a), white: new THREE.Color(0xffffff), orb: new THREE.Color(0x39c3ff),
   };
   const STATES = {
     booting:   { color: COL.dim,   spin: 0.15, ringSpin: 0.2,  ringScale: 1.0,  jitter: 0,    core: 0.6, opacity: 0.55, breathe: 0.02 },
-    idle:      { color: COL.cyan,  spin: 0.18, ringSpin: 0.35, ringScale: 1.0,  jitter: 0,    core: 1.0, opacity: 0.9,  breathe: 0.035 },
+    idle:      { color: COL.orb,   spin: 0.18, ringSpin: 0.35, ringScale: 1.0,  jitter: 0,    core: 1.0, opacity: 0.9,  breathe: 0.035 },
     listening: { color: COL.green, spin: 0.25, ringSpin: 0.6,  ringScale: 1.08, jitter: 0.02, core: 1.1, opacity: 1.0,  breathe: 0.02 },
     thinking:  { color: COL.amber, spin: 0.9,  ringSpin: -1.8, ringScale: 1.03, jitter: 0.01, core: 1.3, opacity: 1.0,  breathe: 0.05 },
-    speaking:  { color: COL.cyan,  spin: 0.3,  ringSpin: 0.8,  ringScale: 1.0,  jitter: 0,    core: 1.2, opacity: 1.0,  breathe: 0.0 },
+    speaking:  { color: COL.orb,   spin: 0.3,  ringSpin: 0.8,  ringScale: 1.0,  jitter: 0,    core: 1.2, opacity: 1.0,  breathe: 0.0 },
     error:     { color: COL.red,   spin: 0.4,  ringSpin: 0.5,  ringScale: 1.0,  jitter: 0.03, core: 1.2, opacity: 1.0,  breathe: 0.12 },
     muted:     { color: COL.grey,  spin: 0.04, ringSpin: 0.05, ringScale: 0.96, jitter: 0,    core: 0.4, opacity: 0.3,  breathe: 0.0 },
   };
@@ -1139,9 +1139,9 @@
 
     pmat.color.copy(cur.color); pmat.opacity = cur.opacity;
     globeMat.color.copy(cur.color); globeMat.opacity = 0.16 * cur.opacity;
-    glowMat.color.copy(cur.color); glowMat.opacity = 0.45 * cur.opacity + flash * 0.4;
-    haloMat.color.copy(cur.color); haloMat.opacity = (0.26 + amp * 0.5 + flash * 0.3) * cur.opacity; halo.scale.setScalar(R * 2.56 * cur.ringScale * (1 + amp * 0.15));
-    halo2Mat.color.copy(cur.color); halo2Mat.opacity = (0.32 + flash * 0.3) * cur.opacity; halo2.scale.setScalar(2.36 * cur.ringScale);
+    glowMat.color.copy(cur.color); glowMat.opacity = 0.6 * cur.opacity + flash * 0.4;
+    haloMat.color.copy(cur.color); haloMat.opacity = (0.36 + amp * 0.5 + flash * 0.3) * cur.opacity; halo.scale.setScalar(R * 2.56 * cur.ringScale * (1 + amp * 0.15));
+    halo2Mat.color.copy(cur.color); halo2Mat.opacity = (0.42 + flash * 0.3) * cur.opacity; halo2.scale.setScalar(2.36 * cur.ringScale);
     icoMat.color.copy(cur.color); icoMat.opacity = 0.4 * cur.opacity;
     satMat.color.copy(cur.color).lerp(COL.white, 0.5); satMat.opacity = 0.9 * cur.opacity;
     tmp.copy(cur.color).lerp(COL.white, 0.25);
@@ -2069,6 +2069,7 @@
     COL.cyan.set(v('--cyan', '#39c3ff')); COL.dim.set(v('--dim', '#1b4d73')); COL.amber.set(v('--amber', '#ffb347'));
     COL.green.set(v('--green', '#7dffb3')); COL.red.set(v('--red', '#ff4d4d')); COL.grey.set(v('--grey', '#6b7a8a'));
     COL.white.set(v('--core', '#ffffff'));
+    COL.orb.set(v('--orb', v('--cyan', '#39c3ff')));   // the orb's resting colour; a theme may set its own
     // Additive glow vanishes on a light background; draw normally there.
     const blending = t.mode === 'light' ? THREE.NormalBlending : THREE.AdditiveBlending;
     scene.traverse((o) => { if (o.material && o.material.blending !== blending) { o.material.blending = blending; o.material.needsUpdate = true; } });

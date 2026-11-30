@@ -92,6 +92,7 @@
   --panel-bg: rgba(40, 12, 6, 0.5); --pop-bg: #120705; --field-bg: #170906;
   --bg-glow: rgba(170, 40, 20, 0.25); --bg-grad: linear-gradient(180deg, #120605, #0b0504 60%, #070303);
   --vignette: rgba(0, 0, 0, 0.8); --glow: 1; --core: #fff3dc; --accent-ink: #1f0c00;
+  --orb: #b3d138;   /* sl's green (Claude Code sl-dark "success"), so the orb stands out from the gold */
 }
 [data-theme="stark"][data-mode="light"] {
   --bg: #fbf5ee; --rgb: 178, 34, 24; --cyan: #b22218; --dim: #e6b3a6;
