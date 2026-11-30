@@ -8,6 +8,12 @@ const EventEmitter = require('events');
 const { screen } = require('electron');
 const { execFile } = require('child_process');
 const { log } = require('./util');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+// Remembers the window across JARVIS restarts, so a new mix reuses it instead of playing beside it.
+const WIN_FILE = path.join(os.homedir(), '.jarvis', 'youtube-window.json');
 
 const q = (s) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s);
 const PRESETS = [
@@ -97,6 +103,7 @@ class YouTube extends EventEmitter {
   constructor(volume) {
     super();
     this.win = null;   // { w, t }: the Chrome window and tab JARVIS plays in
+    try { this.win = JSON.parse(fs.readFileSync(WIN_FILE, 'utf8')); } catch {}
     this.playing = false;
     this.title = '';
     this.volume = volume;
@@ -138,6 +145,7 @@ class YouTube extends EventEmitter {
       if (!r) { this.playing = false; this.emit('change', false, this.title); return; }
       const [w, t] = r.split(' ');
       this.win = { w, t };
+      try { fs.writeFileSync(WIN_FILE, JSON.stringify(this.win)); } catch {}
     }
     // The page needs a moment before scripts can reach its <video>.
     setTimeout(() => { if (firstResult) this.js(FIRST_RESULT_JS); this.applyVolume(); }, 2500);
