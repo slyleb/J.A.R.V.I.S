@@ -63,11 +63,19 @@ const OPEN = `on run argv
     set w to make new window
     set bounds of w to {(item 2 of argv) as integer, (item 3 of argv) as integer, (item 4 of argv) as integer, (item 5 of argv) as integer}
     set URL of active tab of w to item 1 of argv
+    set index of w to 1
+    activate
     return ((id of w) as text) & " " & ((id of active tab of w) as text)
   end tell
 end run`;
 const GO = `on run argv
-  tell application "Google Chrome" to set URL of tab id ((item 3 of argv) as integer) of window id ((item 2 of argv) as integer) to item 1 of argv
+  tell application "Google Chrome"
+    set w to window id ((item 2 of argv) as integer)
+    set URL of tab id ((item 3 of argv) as integer) of w to item 1 of argv
+    set minimized of w to false
+    set index of w to 1
+    activate
+  end tell
 end run`;
 const URL_OF = `on run argv
   tell application "Google Chrome" to return URL of tab id ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
