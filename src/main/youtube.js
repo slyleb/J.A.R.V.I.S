@@ -107,7 +107,7 @@ class YouTube extends EventEmitter {
     this.playing = false;
     this.title = '';
     this.volume = volume;
-    this.ducked = false;
+    this.ducked = 0;   // 0..1, see Music
     this.videoId = '';
     this.timer = null;
     this.jsWarned = false;
@@ -119,7 +119,7 @@ class YouTube extends EventEmitter {
   static get presets() { return [...PRESETS, ...MIXES]; }
 
   setVolume(v) { this.volume = Math.max(0, Math.min(1, v)); this.applyVolume(); }
-  duck(on) { if (on === this.ducked) return; this.ducked = on; this.applyVolume(); }
+  duck(f) { f = Number(f); if (f === this.ducked) return; this.ducked = f; this.applyVolume(); }
 
   playPreset(id) {
     const p = YouTube.presets.find((x) => x.id === id);
@@ -195,7 +195,7 @@ class YouTube extends EventEmitter {
 
   applyVolume() {
     if (!this.playing) return;
-    const v = this.ducked ? this.volume * 0.2 : this.volume;
+    const v = this.volume * (1 - 0.8 * this.ducked);
     this.js(`window.__jv=${v};document.querySelectorAll('video').forEach(e=>{e.volume=${v}});${KEEP_JS}`);
   }
 

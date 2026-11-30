@@ -181,11 +181,35 @@ class Orchestrator extends EventEmitter {
     this._state = s;
     this.hud.send('state', { state: s });
     this.emit('state', s);
-    const duck = s === 'listening' || s === 'speaking' || s === 'thinking';
-    this.music.duck(duck);
-    this.youtube.duck(duck);
-    this.apple?.duck(duck);
+    this.setDuck(s === 'listening' || s === 'speaking' || s === 'thinking');
     this.updateEcho();
+  }
+
+  /** Music goes down at once when JARVIS listens or speaks. When she stops, it waits 2.5 s (the pauses
+   *  between her sentences stay quiet), then fades back up over 10 s, so it never jumps. */
+  setDuck(on) {
+    if (on) {
+      clearTimeout(this.duckHold); this.duckHold = null;
+      clearInterval(this.duckFade); this.duckFade = null;
+      this.applyDuck(1);
+      return;
+    }
+    if (this.duckHold || this.duckFade || !this.duckLevel) return;
+    this.duckHold = setTimeout(() => {
+      this.duckHold = null;
+      const t0 = Date.now();
+      this.duckFade = setInterval(() => {
+        const f = Math.max(0, 1 - (Date.now() - t0) / 10000);
+        this.applyDuck(Math.round(f * 100) / 100);
+        if (f === 0) { clearInterval(this.duckFade); this.duckFade = null; }
+      }, 300);
+    }, 2500);
+  }
+  applyDuck(f) {
+    this.duckLevel = f;
+    this.music.duck(f);
+    this.youtube.duck(f);
+    this.apple?.duck(f);
   }
 
   /** Echo cancellation is needed only while JARVIS talks or music plays, and costs about a quarter of a
