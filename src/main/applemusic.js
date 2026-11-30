@@ -254,10 +254,14 @@ class AppleMusic extends EventEmitter {
   get volume() { return this.baseVol ?? this.now.vol ?? 50; }
   setVolume(v) { this.baseVol = null; this.now.vol = Math.round(v); osa('as', `tell application "Music" to set sound volume to ${Math.round(v)}`); }
   /** Softer while JARVIS listens or speaks, as the radio does. */
-  duck(on) {
-    if (!this.playing) return;
-    if (on && this.baseVol == null) { this.baseVol = this.now.vol; osa('as', `tell application "Music" to set sound volume to ${Math.round(this.baseVol * 0.25)}`); }
-    else if (!on && this.baseVol != null) { const v = this.baseVol; this.baseVol = null; osa('as', `tell application "Music" to set sound volume to ${v}`); }
+  duck(f) {   // 0..1: 1 = down to a quarter, 0 = back to Music's own volume
+    f = Number(f);
+    if (!this.playing && this.baseVol == null) return;
+    if (f > 0 && this.baseVol == null) this.baseVol = this.now.vol;
+    if (this.baseVol == null) return;
+    const v = Math.round(this.baseVol * (1 - 0.75 * f));
+    if (f === 0) this.baseVol = null;
+    osa('as', `tell application "Music" to set sound volume to ${v}`);
   }
 }
 

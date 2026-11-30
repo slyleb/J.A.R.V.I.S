@@ -39,7 +39,7 @@ class Music extends EventEmitter {
     this.playing = false;
     this.nowPlaying = '';
     this.baseVolume = cfg.musicVolume;
-    this.ducked = false;
+    this.ducked = 0;   // 0 = full volume, 1 = fully ducked (to 20%); fades in between
     this.playlist = [];
     this.track = 0;
     this.rebuild();
@@ -58,7 +58,7 @@ class Music extends EventEmitter {
   }
 
   get current() { return this.stations[Math.min(this.index, this.stations.length - 1)]; }
-  get volume() { return this.ducked ? this.baseVolume * 0.2 : this.baseVolume; }
+  get volume() { return this.baseVolume * (1 - 0.8 * this.ducked); }
   static get credit() { return CREDIT; }
 
   toggle() { this.playing ? this.stop() : this.play(); }
@@ -119,7 +119,7 @@ class Music extends EventEmitter {
   select(id) { const i = this.stations.findIndex((s) => s.id === id); if (i >= 0) this.play(i); }
   restore(id) { const i = this.stations.findIndex((s) => s.id === id); if (i >= 0) this.index = i; }
 
-  duck(on) { if (on === this.ducked) return; this.ducked = on; this.audio.setMusicVolume(this.volume); }
+  duck(f) { f = Number(f); if (f === this.ducked) return; this.ducked = f; this.audio.setMusicVolume(this.volume); }
   setVolume(v) { this.baseVolume = Math.max(0, Math.min(1, v)); this.audio.setMusicVolume(this.volume); }
 
   // ---------- radio directory ----------
