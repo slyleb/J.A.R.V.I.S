@@ -86,6 +86,9 @@ end run`;
 const URL_OF = `on run argv
   tell application "Google Chrome" to return URL of tab id ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
 end run`;
+const TITLE_OF = `on run argv
+  tell application "Google Chrome" to return title of tab id ((item 2 of argv) as integer) of window id ((item 1 of argv) as integer)
+end run`;
 const RUN_JS = `on run argv
   tell application "Google Chrome" to return execute tab id ((item 3 of argv) as integer) of window id ((item 2 of argv) as integer) javascript (item 1 of argv)
 end run`;
@@ -149,6 +152,28 @@ class YouTube extends EventEmitter {
     }
     // The page needs a moment before scripts can reach its <video>.
     setTimeout(() => { if (firstResult) this.js(FIRST_RESULT_JS); this.applyVolume(); }, 2500);
+    this.watch();
+  }
+
+  /** After a JARVIS restart: if the remembered window still holds a YouTube video, take it back
+   *  (player, poster, volume, fade) instead of forgetting it. */
+  async resume() {
+    if (!this.win || this.playing) return;
+    const url = await osa(URL_OF, [this.win.w, this.win.t]);
+    if (url === null) { this.win = null; return; }
+    let v = null; try { const u = new URL(url); if (/youtube\.com$/.test(u.hostname)) v = u.searchParams.get('v'); } catch {}
+    if (!v) return;
+    // A video left paused stays forgotten (null = Chrome blocks scripts: assume it plays).
+    const paused = await osa(RUN_JS, ["(()=>{const e=document.querySelector('video');return e?String(e.paused):'none'})()", this.win.w, this.win.t]);
+    if (paused === 'true' || paused === 'none') return;
+    const mix = MIXES.find((x) => x.id === 'mix-' + v);
+    const t = mix ? null : await osa(TITLE_OF, [this.win.w, this.win.t]);
+    this.title = mix ? mix.name : String(t || 'YouTube').replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/, '');
+    this.videoId = v;
+    this.playing = true;
+    log(`youtube: resumed ${this.title} (window kept from before the restart)`);
+    this.emit('change', true, this.title);
+    this.applyVolume();
     this.watch();
   }
 
