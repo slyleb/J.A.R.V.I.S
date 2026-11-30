@@ -125,6 +125,7 @@ class Music extends EventEmitter {
   // ---------- radio directory ----------
 
   async loadDirectory() {
+    if (this.cfg.radioCountry === 'none') return;
     const found = await rbFetch(`${RB}/search?countrycode=${this.cfg.radioCountry}&order=votes&reverse=true&limit=15&hidebroken=true`);
     this.popular = found.map((f) => ({ id: f.id, name: f.name, note: `${f.country} · radio`, stream: f.url, group: 'popular' }));
     this.rebuild();
@@ -172,7 +173,8 @@ class Music extends EventEmitter {
   rebuild() {
     const keep = this.stations.length ? this.current.id : null;
     const seen = new Set();
-    this.stations = [...this.favourites, ...BUILT_IN, ...this.popular].filter((s) => !seen.has(s.id) && seen.add(s.id));
+    const hidden = new Set(this.cfg.hiddenStations || []);
+    this.stations = [...this.favourites, ...BUILT_IN.filter((s) => !hidden.has(s.id)), ...this.popular].filter((s) => !seen.has(s.id) && seen.add(s.id));
     const i = keep ? this.stations.findIndex((s) => s.id === keep) : -1;
     this.index = i >= 0 ? i : 0;
     this.emit('stations');

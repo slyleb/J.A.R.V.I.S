@@ -72,8 +72,9 @@ const DEFAULTS = {
   voiceVolume: 1,                 // the agents' voice, 0 to 1 (the speaker button next to the mic)
   voiceMuted: false,              // muted: replies show as text only
   musicStation: 'lofi',
-  radioCountry: 'IN',
+  radioCountry: 'IN',             // popular stations from this country (radio-browser); 'none' shows no popular list
   radioFavourites: [],
+  hiddenStations: [],             // built-in station ids left out of the player (e.g. ['ambient', 'lounge'])
   announceSessions: true,
 
   telegramToken: '',
