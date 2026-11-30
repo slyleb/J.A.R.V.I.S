@@ -12,7 +12,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const EventEmitter = require('events');
-const { log, run, jsonLines, clean, paths, env } = require('./util');
+const { log, run, jsonLines, clean, paths, env, isChinese } = require('./util');
 
 const TMP = path.join(os.tmpdir(), 'jarvis-tts');
 
@@ -176,7 +176,7 @@ class Speaker extends EventEmitter {
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(this.cfg.elevenLabsVoiceId)}?output_format=mp3_44100_128`, {
       method: 'POST',
       headers: { 'xi-api-key': this.cfg.elevenLabsApiKey, 'content-type': 'application/json' },
-      body: JSON.stringify({ text: s, model_id: this.cfg.elevenLabsModel }),
+      body: JSON.stringify(elevenLabsBody(this.cfg, s)),
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
@@ -234,4 +234,13 @@ class Speaker extends EventEmitter {
   shutdown() { if (this.kokoro) this.kokoro.kill(); }
 }
 
+/** The ElevenLabs request body. Mandarin mode pins the language to Chinese on the models that take a
+ *  language_code (Flash and Turbo v2.5; the others refuse the request if it is there). */
+function elevenLabsBody(cfg, text) {
+  const body = { text, model_id: cfg.elevenLabsModel };
+  if (isChinese(cfg) && /^eleven_(flash|turbo)_v2_5$/.test(String(cfg.elevenLabsModel))) body.language_code = 'zh';
+  return body;
+}
+
 module.exports = Speaker;
+module.exports.elevenLabsBody = elevenLabsBody;

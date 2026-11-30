@@ -185,16 +185,23 @@ function allAssistants(cfg) {
   return [...IDS, ...Object.keys(customOf(cfg)).filter((id) => !ASSISTANTS[id])].map((id) => ({ id, custom: !ASSISTANTS[id], ...assistantOf(id, cfg) }));
 }
 
-/** "friday", "Friday", "my coder" → its id, matching the name the user says. */
+/** "friday", "Friday", "my coder", "墩墩" → its id, matching the name the user says (any script). */
 function findByName(name, cfg) {
-  const n = String(name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
-  const hit = allAssistants(cfg).find((a) => a.name.toLowerCase() === n || (a.settings.wakeWords || []).includes(n));
+  const n = String(name || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
+  if (!n) return '';
+  const hit = allAssistants(cfg).find((a) => a.name.toLowerCase() === n || ((a.settings || {}).wakeWords || []).includes(n));
   return hit ? hit.id : '';
 }
 
-/** A short, unused id for a new assistant: "Coach" → "coach", then "coach-2". */
+/**
+ * A short, unused id for a new assistant: "Coach" → "coach", then "coach-2". Ids stay ASCII (they name
+ * folders under ~/.jarvis/assistants), so a name with no Latin letters, like "墩墩", becomes its code
+ * points: "u58a9-58a9".
+ */
 function newId(name, cfg) {
-  const base = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'assistant';
+  const ascii = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+  const points = [...String(name).replace(/[^\p{L}\p{N}]/gu, '')].map((c) => c.codePointAt(0).toString(16)).join('-');
+  const base = ascii || (points ? `u${points}`.slice(0, 24).replace(/-$/, '') : 'assistant');
   let id = base;
   for (let i = 2; exists(id, cfg); i++) id = `${base}-${i}`;
   return id;

@@ -12,28 +12,43 @@ const { log } = require('./util');
 
 const WAKE_PHRASES = ['wake up', 'wakeup', 'wake', 'back up', 'backup', 'wake-up', 'walk up', 'make up', 'makeup', 'wake-up call', 'wakey', 'start listening', 'listen up', 'are you awake', 'you up',
   // French, written without accents: fold() strips them from what was heard.
-  'reveille-toi', 'reveille toi', 'reveille', 'reveille-toe', 'debout', 'ecoute-moi', 'ecoute moi'];
+  'reveille-toi', 'reveille toi', 'reveille', 'reveille-toe', 'debout', 'ecoute-moi', 'ecoute moi',
+  // Mandarin: no spaces, so these match at the start or end of what was said (see matches()).
+  '醒醒', '醒醒吧', '醒来', '起床', '在吗', '开始听', '听着'];
 const SLEEP_PHRASES = ['sleep', 'go to sleep', 'sleep now', 'stop listening', 'that will be all', "that'll be all", 'dismissed',
-  'dors', 'va dormir', 'va te coucher', 'bonne nuit', "arrete d'ecouter", 'arrete d ecouter', 'ce sera tout'];
-const STANDBY_PHRASES = ['standby', 'stand by', 'go to standby', 'on standby', 'mute', 'mute yourself'];
+  'dors', 'va dormir', 'va te coucher', 'bonne nuit', "arrete d'ecouter", 'arrete d ecouter', 'ce sera tout',
+  '睡吧', '去睡吧', '睡觉', '休息吧', '去休息', '别听了', '就这样吧'];
+const STANDBY_PHRASES = ['standby', 'stand by', 'go to standby', 'on standby', 'mute', 'mute yourself', '待机', '静音'];
 // Said on their own, these act without "over".
-const CONTROL_WORDS = new Set([...SLEEP_PHRASES, ...STANDBY_PHRASES, 'stop', 'wait', 'cancel', 'hold on', 'never mind', 'shut up', 'quiet', 'enough']);
-const HANGING = new Set(['and', 'or', 'but', 'so', 'then', 'like', 'um', 'uh', 'to', 'the', 'a', 'an', 'of', 'for', 'with', 'in', 'on', 'at', 'is', 'are', 'can', 'could', 'please', 'i', 'you', 'it', 'that', 'this', 'my', 'me', 'if', 'when', 'also', 'just', 'okay', 'ok']);
+const CONTROL_WORDS = new Set([...SLEEP_PHRASES, ...STANDBY_PHRASES, 'stop', 'wait', 'cancel', 'hold on', 'never mind', 'shut up', 'quiet', 'enough',
+  '停', '停下', '等等', '取消', '算了', '别说了', '安静']);
+const HANGING = new Set(['and', 'or', 'but', 'so', 'then', 'like', 'um', 'uh', 'to', 'the', 'a', 'an', 'of', 'for', 'with', 'in', 'on', 'at', 'is', 'are', 'can', 'could', 'please', 'i', 'you', 'it', 'that', 'this', 'my', 'me', 'if', 'when', 'also', 'just', 'okay', 'ok',
+  '和', '还有', '然后', '但是', '所以', '因为', '就是', '那个', '嗯', '呃', '如果']);
 
 /** "Réveille-toi" → "reveille-toi": the phrase lists are plain ASCII, and \w doesn't match accented letters. */
 const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u2019/g, "'");
 
 const PUNCT = /[\s.,!?;:'"()\-]+/g;
-const trimPunct = (s) => s.replace(/^[\s.,!?;:'"()\-]+|[\s.,!?;:'"()\-]+$/g, '');
+// Full-width Chinese punctuation (，。！？、…) is trimmed too; it never appears in English or French text.
+const trimPunct = (s) => s.replace(/^[\s.,!?;:'"()\-，。！？、；：（）「」『』《》～]+|[\s.,!?;:'"()\-，。！？、；：（）「」『』《》～]+$/g, '');
 
-/** "make up, but…" → matches "make up". Phrase equal, prefix or suffix. */
+/** Chinese (Han) characters. Chinese is written without spaces, so phrases in it match without word boundaries. */
+const HAN = /\p{Script=Han}/u;
+const isHan = (s) => HAN.test(s);
+/** Folded, lowercased, with punctuation turned into spaces. Han characters are kept (\w alone would drop them). */
+const norm = (text) => fold(text).toLowerCase().replace(/[^\w\s'\-\p{Script=Han}]/gu, ' ');
+
+/** "make up, but…" → matches "make up". Phrase equal, prefix or suffix; a Chinese phrase needs no space around it. */
 function matches(text, phrases) {
-  const t = fold(text).toLowerCase().replace(/[^\w\s'-]/g, ' ').split(/\s+/).filter(Boolean).join(' ');
-  return phrases.some((p) => t === p || t.startsWith(p + ' ') || t.endsWith(' ' + p));
+  const t = norm(text).split(/\s+/).filter(Boolean).join(' ');
+  return phrases.some((p) => t === p || (isHan(p) ? t.startsWith(p) || t.endsWith(p) : t.startsWith(p + ' ') || t.endsWith(' ' + p)));
 }
 
 const FILLER = new Set(['jarvis', 'friday', 'karen', 'edith', 'vision', 'please', 'now', 'ok', 'okay', 'alright', 'thanks', 'thank', 'you',
-  'merci', 'maintenant', 'stp', 'allez', 'bon']);
+  'merci', 'maintenant', 'stp', 'allez', 'bon',
+  '请', '吧', '呢', '啊', '呀', '好', '好的', '嘛']);
+/** Chinese assistant names (墩墩…), filled in by Wake.setNames(): filler around a Chinese command, like 'jarvis'. */
+const ZH_NAMES = new Set();
 
 /**
  * Is this utterance the command? The whole utterance can be the phrase, give or take "Jarvis", "please",
@@ -41,17 +56,52 @@ const FILLER = new Set(['jarvis', 'friday', 'karen', 'edith', 'vision', 'please'
  * sleep"), but a single word only counts on its own, so "I couldn't sleep" doesn't put JARVIS to sleep.
  */
 function isCommand(text, phrases) {
-  const words = fold(text).toLowerCase().replace(/[^\w\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+  const words = norm(text).split(/\s+/).filter(Boolean);
   let a = 0, b = words.length;
   while (a < b && FILLER.has(words[a])) a++;
   while (b > a && FILLER.has(words[b - 1])) b--;
   const core = words.slice(a, b).join(' ');
+  if (isHan(core)) return isCommandZh(core, phrases);
   return phrases.some((p) => core === p || (p.includes(' ') && core.endsWith(' ' + p) && b - a <= 16));
+}
+
+/**
+ * isCommand for Chinese. Filler (请, 吧, 好的, the name…) is peeled off both ends, so "好的，睡吧墩墩" is 睡吧.
+ * A phrase of three or more characters (去睡吧) also counts at the end of a sentence; a shorter one (睡觉)
+ * only on its own, so 我昨晚睡觉很晚 doesn't put it to sleep.
+ */
+function isCommandZh(core, phrases) {
+  const fillers = [...FILLER, ...ZH_NAMES].filter(isHan).sort((x, y) => y.length - x.length);
+  const peel = (s, front) => {
+    for (let again = true; again;) {
+      again = false;
+      s = s.trim();
+      for (const f of fillers) {
+        if (front && s.startsWith(f)) { s = s.slice(f.length).trim(); again = true; }
+        if (s.endsWith(f)) { s = s.slice(0, -f.length).trim(); again = true; }
+      }
+    }
+    return s;
+  };
+  const bare = peel(core, true);
+  const short = core.replace(/\s/g, '').length <= 30;
+  return phrases.some((p) => {
+    if (bare && bare === peel(p, true)) return true;
+    if (!isHan(p)) return p.includes(' ') && core.endsWith(' ' + p) && short;
+    if (p.length < 3 || !short) return false;
+    // "…去睡吧呀" / "…去睡吧，墩墩": drop trailing filler one piece at a time, looking for the phrase.
+    for (let s = core; ;) {
+      if (s.endsWith(p)) return true;
+      const f = fillers.find((x) => s.endsWith(x));
+      if (!f) return false;
+      s = s.slice(0, -f.length).trim();
+    }
+  });
 }
 
 function stripEndWord(command, endWords) {
   const t = trimPunct(command.toLowerCase());
-  for (const w of endWords) if (t === w || t.endsWith(' ' + w)) return trimPunct(t.slice(0, t.length - w.length));
+  for (const w of endWords) if (t === w || (isHan(w) ? t.endsWith(w) : t.endsWith(' ' + w))) return trimPunct(t.slice(0, t.length - w.length));
   return null;
 }
 
@@ -78,9 +128,17 @@ class Wake extends EventEmitter {
    *  Called again when another assistant takes over. */
   setNames() {
     const words = [...this.cfg.wakeWords, ...(this.guests || [])];
-    const alt = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    this.wakeRe = new RegExp(`(?:^|[\\s,.!?])(${alt})(?=$|[\\s,.!?'])`, 'g');
-    this.nameLastRe = new RegExp(`\\b(wake|make|walk|back) ?up\\W*(\\w+\\W*)?(${alt})\\b`);
+    const esc = (list) => list.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)';
+    // A Latin name needs a boundary around it ("the meeting on Friday" is not "Fridayfish"); a Chinese name
+    // (墩墩) can't have one, since Chinese has no spaces: "墩墩醒醒", "嘿墩墩". Group 1 is Latin, group 2 Chinese.
+    const zh = words.filter(isHan);
+    for (const n of zh) ZH_NAMES.add(n);
+    const alt = esc(words.filter((w) => !isHan(w)));
+    const zhAlt = esc(zh);
+    this.wakeRe = new RegExp(`(?:(?:^|[\\s,.!?，。！？、])(${alt})(?=$|[\\s,.!?'，。！？、])|(${zhAlt}))`, 'gu');
+    // "醒醒墩墩", "醒醒吧，墩墩": the Chinese wake phrase, then the name.
+    const zhWake = WAKE_PHRASES.filter(isHan).sort((x, y) => y.length - x.length).join('|');
+    this.nameLastRe = new RegExp(`\\b(wake|make|walk|back) ?up\\W*(\\w+\\W*)?(${alt})\\b|(?:${zhWake})[吧啊呀]?[\\s\\p{P}]*(?:${zhAlt})`, 'u');
   }
 
   /** More names that wake it: the agent of another computer in view, whose turn what is said becomes. */
@@ -162,6 +220,11 @@ class Wake extends EventEmitter {
     this.wakeRe.lastIndex = 0;
     const m = this.wakeRe.exec(text);
     if (!m) return null;
+    if (m[2]) {
+      // Chinese: the name first, or after 嘿/嗨/喂/哎/好 ("嘿，墩墩"). Not "醒醒墩墩", which is a command.
+      const lead = text.slice(0, m.index).replace(/[\s\p{P}]/gu, '');
+      return !lead || /^(嘿|嗨|喂|哎|好|hey|hi|ok|okay|hello|yo|so)$/.test(lead) ? { end: m.index + m[0].length } : null;
+    }
     const before = text.slice(0, m.index).trim().split(/\s+/).filter(Boolean);
     return before.length <= 1 && (!before.length || /^(hey|hi|ok|okay|hello|yo|so)\W*$/.test(before[0])) ? { end: m.index + m[0].length } : null;
   }
@@ -236,10 +299,13 @@ class Wake extends EventEmitter {
       else this.schedule();
       return;
     }
-    const lastWord = command.split(' ').pop();
-    if (ended === null && command.length >= 3 && HANGING.has(lastWord) && quiet < this.cfg.pauseGraceSeconds) {
+    // Chinese: one character is already a word (停, 睡), and a sentence left hanging ends in 和/然后/那个….
+    const zh = isHan(command);
+    const long = zh ? command.length >= 1 && !HANGING.has(command) : command.length >= 3;
+    const hanging = zh ? [...HANGING].some((h) => isHan(h) && command.endsWith(h)) : HANGING.has(command.split(' ').pop());
+    if (ended === null && long && hanging && quiet < this.cfg.pauseGraceSeconds) {
       this.schedule();          // mid-thought ("and…"): keep waiting
-    } else if (command.length >= 3) {
+    } else if (long) {
       log(`listener: command '${command}'`);
       this.emit('command', command);
       this.restart();

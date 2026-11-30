@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const C = require('../config');
-const { paths } = require('../util');
+const { paths, isChinese } = require('../util');
 const { assistantOf } = require('../assistants');
 
 /** Emits complete sentences as soon as they appear so speech starts early. */
@@ -18,8 +18,9 @@ class SentenceSplitter {
   push(text) { this.buf += text; this.flush(false); }
   flush(force) {
     // A long first sentence: speak up to a comma so the user hears something quickly.
-    if (!this.spokeFirst && this.buf.length > 70 && !/[.!?]\s/.test(this.buf)) {
-      const comma = this.buf.lastIndexOf(',');
+    // Chinese ends sentences with 。！？ and pauses with ， , with no space after them.
+    if (!this.spokeFirst && this.buf.length > 70 && !/[.!?]\s|[。！？]/.test(this.buf)) {
+      const comma = Math.max(this.buf.lastIndexOf(','), this.buf.lastIndexOf('，'));
       if (comma > 25) {
         const chunk = this.buf.slice(0, comma + 1).trim();
         this.buf = this.buf.slice(comma + 1);
@@ -28,8 +29,8 @@ class SentenceSplitter {
       }
     }
     let m;
-    while ((m = /([.!?])\s+/.exec(this.buf))) {
-      const s = this.buf.slice(0, m.index + 1).trim();
+    while ((m = /[.!?]\s+|[。！？]+\s*/.exec(this.buf))) {
+      const s = this.buf.slice(0, m.index + m[0].trimEnd().length).trim();
       this.buf = this.buf.slice(m.index + m[0].length);
       if (s) { this.spokeFirst = true; this.onSentence(s); }
     }
@@ -82,11 +83,23 @@ function devicesBlock(cfg) {
   return names.length ? '\n\n' + fill(read('devices.md', ''), cfg).replaceAll('{{DEVICES}}', names.join(', ')) : '';
 }
 
+/**
+ * Mandarin mode (speechLocale zh-*): the user speaks simplified Chinese, so every reply does too. The
+ * templates are written in English and their examples are English; this tells the model they show the
+ * tone, not the language. '' in every other language, so English and French prompts are unchanged.
+ */
+function chineseBlock(cfg, { worker = false } = {}) {
+  if (!isChinese(cfg)) return '';
+  const name = assistantOf(cfg.assistant, cfg).name;
+  if (worker) return `\n\nLANGUAGE: the user speaks Mandarin. Anything you write for the user (drafts, messages, captions, file names they will read, titles) is in simplified Chinese unless the task says otherwise. Your RESULT paragraph may be in English or Chinese; ${name} retells it in Chinese.`;
+  return `\n\nLANGUAGE (this overrides the language of everything above): the user speaks Mandarin. Always answer in simplified Chinese (简体中文), in short, natural spoken Mandarin, because your replies are read aloud by a Chinese voice. Never use English, pinyin or traditional characters unless the user asks for them; app names and menu commands the user must see on screen (Lightroom, Photoshop, Premiere Pro, DaVinci Resolve, CapCut, iMovie) may stay as they appear in the app. The examples and phrases above are in English only to show tone; never translate them word for word, and say things the way a Chinese speaker naturally would. Address the user as "${cfg.honorific}" now and then, not in every sentence. Your character comes from your persona, not from any British or Iron Man flavour in the wording above. Say numbers, times and dates the way people say them aloud in Mandarin ("四点半", "大概两千块"). Use Chinese punctuation (，。！？). Never say your own name "${name}" or anything that sounds like it: it is your wake word. Say 我 instead.`;
+}
+
 /** Instructions for the background worker, with what the assistant knows about the user. */
 function workerPrompt(cfg) {
   let text = fill(read('worker.md', 'Do the task fully, then end with one short paragraph starting with RESULT:.'), cfg);
   if (cfg.userName) text += `\n\nThe user's name is ${cfg.userName}.`;
-  text += agentBlock(cfg) + devicesBlock(cfg);
+  text += agentBlock(cfg) + devicesBlock(cfg) + chineseBlock(cfg, { worker: true });
   text += require('../memory').promptFor(cfg, 'use it in your work, never recite it');
   return text;
 }
@@ -103,6 +116,7 @@ function systemPrompt(cfg, extra = '', { file = 'system.md', worker = false } = 
   if (cfg.userName) text += `\n\nThe user's name is ${cfg.userName}.`;
   text += agentBlock(cfg) + devicesBlock(cfg);
   if (extra) text += '\n\n' + extra;
+  text += chineseBlock(cfg);
   text += require('../memory').promptFor(cfg);
   return text;
 }
@@ -168,4 +182,4 @@ function summarise(name, input = {}) {
   }
 }
 
-module.exports = { SentenceSplitter, systemPrompt, workerPrompt, agentBlock, summarise, claudeSettings, claudeExtras, claudeDisallowed, fill, read };
+module.exports = { SentenceSplitter, systemPrompt, workerPrompt, agentBlock, chineseBlock, summarise, claudeSettings, claudeExtras, claudeDisallowed, fill, read };

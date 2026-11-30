@@ -232,4 +232,7 @@ function initPaths(appDir) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const hhmm = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
-module.exports = { log, env, which, findClaude, claudeLocations, run, jsonLines, sayVoiceNames, clean, cutSources, SOURCES_START, paths, initPaths, sleep, hhmm };
+/** Mandarin mode: the assistant listens and speaks Chinese when the speech locale is zh-*. */
+const isChinese = (cfg) => /^zh/i.test(String((cfg && cfg.speechLocale) || ''));
+
+module.exports = { isChinese, log, env, which, findClaude, claudeLocations, run, jsonLines, sayVoiceNames, clean, cutSources, SOURCES_START, paths, initPaths, sleep, hhmm };

@@ -423,7 +423,7 @@ test('a soft chime says JARVIS listens again, only once he finished talking on h
   const chimes = [];
   const o = Object.assign(Object.create(Orchestrator.prototype), {
     cfg: { ...C.DEFAULTS }, brain: { isBusy: false }, speaker: em(), wake: em({ conversationMode: true, jarvisSpeaking: false }),
-    ears: em(), radar: em(), monitor: em(), inbox: em(), memory: em(), scheduler: em(), music: em({ duck() {} }), youtube: em({ duck() {} }),
+    ears: em(), radar: em(), monitor: em(), inbox: em(), memory: em(), scheduler: em(), music: em({ duck() {} }), youtube: em({ duck() {}, resume() {} }),
     hud: em({ send() {}, sendRaw() {} }), audio: { chime: (soft) => chimes.push({ soft, speaking: o.wake.jarvisSpeaking }) },
     _state: 'speaking', muted: false, disabled: false, pendingCommand: null,
     wireBrain() {}, finishedTurn() {},
