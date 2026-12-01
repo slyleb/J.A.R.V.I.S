@@ -95,6 +95,9 @@ test('Chinese wake, sleep and standby phrases', () => {
   assert.ok(isCommand('好的，睡吧', SLEEP_PHRASES));
   assert.ok(isCommand('今天就到这里，去睡吧', SLEEP_PHRASES));
   assert.ok(isCommand('就这样吧', SLEEP_PHRASES));
+  assert.ok(isCommand('你可以休息了', SLEEP_PHRASES));
+  assert.ok(isCommand('Sly，你可以休息了。', SLEEP_PHRASES));
+  assert.ok(isCommand('谢谢，先这样子吧，你去休息吧', SLEEP_PHRASES));
   assert.ok(isCommand('待机', STANDBY_PHRASES));
   assert.ok(isCommand('静音吧', STANDBY_PHRASES));
   assert.ok(CONTROL_WORDS.has('别说了'));
