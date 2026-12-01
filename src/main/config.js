@@ -74,8 +74,13 @@ const DEFAULTS = {
   musicStation: 'lofi',
   radioCountry: 'IN',             // popular stations from this country (radio-browser); 'none' shows no popular list
   radioFavourites: [],
-  hiddenStations: [],
-  radioFallbackArt: '',           // picture (file path or URL) behind the player when the radio song has none             // built-in station ids left out of the player (e.g. ['ambient', 'lounge'])
+  hiddenStations: [],             // built-in station ids left out of the player (e.g. ['ambient', 'lounge'])
+  radioFallbackArt: '',           // picture (file path or URL) behind the player when the radio song has none
+  weather: true,                  // the forecast in the HUD's left column (Open-Meteo, no key)
+  weatherPlace: 'Montréal',
+  weatherLat: 45.5088,
+  weatherLon: -73.5878,
+  weatherLocale: '',              // day names: '' = Chinese for a Mandarin assistant, else French (lun., mar.)
   announceSessions: true,
 
   telegramToken: '',
