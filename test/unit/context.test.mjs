@@ -200,3 +200,16 @@ test('the brain and the worker both see every fact', () => {
   assert.match(workerPrompt(C.DEFAULTS), /WHAT YOU KNOW ABOUT THE USER[^\n]*\n- The user lives in Bengaluru\.\n- The user wants LinkedIn posts casual\./);
   assert.match(systemPrompt(C.DEFAULTS), /posts casual/);
 });
+
+test('a handover tells the new assistant it took over, and keeps the latest turns', () => {
+  const c = fresh('t-handover');
+  c.asked('find the invoice from Moment Factory');
+  c.add('assistant', 'Found it: invoice 2041, due Friday.');
+  const named = c.handover('JARVIS', 'EDITH');
+  assert.match(named, /^TAKING OVER\nYou are EDITH\. You have just taken over this conversation from JARVIS/);
+  assert.match(named, /invoice 2041/);
+  assert.equal(new Context('t-handover').carried, named, 'saved for the new brain');
+  // A refresh of the same assistant: no takeover line.
+  assert.doesNotMatch(c.handover(), /TAKING OVER/);
+  assert.doesNotMatch(c.handover('EDITH', 'EDITH'), /TAKING OVER/);
+});

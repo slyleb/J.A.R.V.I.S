@@ -525,7 +525,6 @@ class Orchestrator extends EventEmitter {
     }
     log(`assistant: switching to ${name}`);
     this.speaker.stop();
-    this.brain.context && this.brain.context.handover();
     this.emit('switch-assistant', id);
   }
 
@@ -545,6 +544,11 @@ class Orchestrator extends EventEmitter {
     this.sendConversation();
     if (brain.contextInfo) this.hud.sendRaw('context', brain.contextInfo());
     if (!quiet && !this.disabled && !this.muted) this.speaker.speak(this.line(`${this.name} here, ${this.cfg.honorific}. `, `${this.name}来了，${this.cfg.honorific}。`) + (assistantOf(this.cfg.assistant, this.cfg).hello || ''));
+  }
+
+  /** The assistant who handed over left a note: the new one picks it up and speaks first. */
+  handoverTurn(from, note) {
+    this.proactive(`[HANDOVER] ${from} just handed the conversation over to you, ${this.name}, so you can take care of this for the user. ${from}'s note:\n${note}\n\nThe conversation so far is in your context. Greet the user in one short sentence as yourself, show you know where things stand, then carry on with it. Ask only if something you need is missing.`, { urgent: true, label: '(handover)' });
   }
 
   action(a, body = {}) {

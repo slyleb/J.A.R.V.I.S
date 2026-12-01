@@ -217,7 +217,7 @@ class ApiBrain extends EventEmitter {
 
   /** Hand a job to the worker, with the user's own words attached so a vague instruction can't lose the request. */
   delegate(input = {}) {
-    const words = REPORT.test(this.lastPrompt || '') || /^\[(BRIEFING|CHECK-IN|SCHEDULED TASK)\]/.test(this.lastPrompt || '') ? '' : `\n\nThe user's own words: "${String(this.lastPrompt || '').slice(0, 1000)}"`;
+    const words = REPORT.test(this.lastPrompt || '') || /^\[(BRIEFING|CHECK-IN|SCHEDULED TASK|HANDOVER)\]/.test(this.lastPrompt || '') ? '' : `\n\nThe user's own words: "${String(this.lastPrompt || '').slice(0, 1000)}"`;
     return this.worker.start(input.description, `${String(input.task || '').trim()}${words}`);
   }
 
