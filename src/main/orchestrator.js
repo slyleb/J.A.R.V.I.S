@@ -13,6 +13,7 @@ const YouTube = require('./youtube');
 const { AppleMusic, radioArt } = require('./applemusic');
 const Radar = require('./radar');
 const { SystemMonitor, EventInbox } = require('./monitors');
+const { Weather } = require('./weather');
 const { Memory, day } = require('./memory');
 const { Scheduler } = require('./scheduler');
 const { Conversations } = require('./conversations');
@@ -196,6 +197,7 @@ class Orchestrator extends EventEmitter {
     this.speaker = new Speaker(cfg, audio);
     this.music = new Music(cfg, audio);
     this.youtube = new YouTube(cfg.musicVolume);
+    this.weather = new Weather(cfg, cfg.weatherLocale || (isChinese(cfg) ? 'zh-CN' : 'fr-CA'));
     this.apple = new AppleMusic();
     this.musicSource = 'radio';     // what the play button resumes: 'radio' or 'apple'
     this.radioArt = null;
@@ -352,7 +354,9 @@ class Orchestrator extends EventEmitter {
       if (this.view.startsWith('cc:')) this.sendConversation();
     });
     this.monitor.on('update', (s) => { hud.send('system', s); this.sendStats(); });
-    if (hud.on) hud.on('visible', (on) => this.monitor.pace(on ? 3000 : 15000));
+    this.weather.on('update', (w) => hud.send('weather', w));
+    // Shown again (or reloaded): the last forecast, without waiting 15 minutes for the next.
+    if (hud.on) hud.on('visible', (on) => { this.monitor.pace(on ? 3000 : 15000); if (on && this.weather.last) hud.send('weather', this.weather.last); });
     this.inbox.on('event', (ev) => this.handleHookEvent(ev));
 
     this.music.on('stations', () => this.sendMusicStations());
@@ -713,6 +717,7 @@ class Orchestrator extends EventEmitter {
     if (this.apple) this.apple.start();
     this.radar.start();
     this.monitor.start();
+    this.weather.start();
     this.inbox.start();
     this.brain.warmUp();
     this.sendStats();
@@ -1226,6 +1231,7 @@ class Orchestrator extends EventEmitter {
     this.speaker.shutdown();
     this.ears.stop();
     this.youtube.destroy();
+    this.weather.stop();
     if (this.brain.kill) this.brain.kill(); else this.brain.cancel();
     if (this.brain.worker) this.brain.worker.stopAll();
   }

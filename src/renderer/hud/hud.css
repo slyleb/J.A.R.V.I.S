@@ -88,6 +88,19 @@ html.desk #brand .word { -webkit-app-region: drag; }
 #lc .kv li { padding: 0; line-height: 28px; }
 #lc .h { margin-top: 22px; }
 #lc .h:first-child { margin-top: 0; }
+/* weather: discreet, the same thin lines and colours as the readouts above it */
+#wx { margin-top: 22px; }
+#wx .h em { font-style: normal; color: var(--faint); margin-left: 6px; letter-spacing: 0.16em; }
+.wx-i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; color: var(--cyan); filter: drop-shadow(0 0 6px rgba(var(--rgb), calc(0.45 * var(--glow)))); flex: none; }
+.wx-now { display: flex; align-items: center; gap: 10px; padding: 2px 0 8px; }
+.wx-now b { font: 500 calc(var(--val) * 1.5)/1 var(--mono); color: var(--bright); }
+.wx-now span { margin-left: auto; color: var(--muted); font-size: var(--lab); letter-spacing: 0.12em; white-space: nowrap; }
+.wx-days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center; }
+.wx-days li { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border: 1px solid var(--hair); border-radius: 6px; background: color-mix(in srgb, var(--bg) 35%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.wx-days li span { color: var(--faint); font-size: calc(var(--lab) * .95); letter-spacing: 0.06em; text-transform: lowercase; }
+.wx-days .wx-i { width: 18px; height: 18px; }
+.wx-days li b { font: 500 calc(var(--lab) * 1.05)/1 var(--mono); color: var(--text); }
+.wx-days li em { font: calc(var(--lab) * .95)/1 var(--mono); font-style: normal; color: var(--faint); }
 .livehead { display: flex; align-items: center; gap: 10px; }
 .livehead em { font-style: normal; color: var(--amber); letter-spacing: 0.16em; font-size: var(--lab); }
 .livehead #live-ago { font-size: var(--lab); color: var(--faint); letter-spacing: 0.06em; }

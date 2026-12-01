@@ -1480,6 +1480,31 @@
   }
   function svc(id, on, warn) { const el = $(id); el.className = warn ? 'warn' : on ? 'on' : ''; el.querySelector('b').textContent = on || warn ? '●' : '○'; }
   function setKV(k, v) { document.querySelectorAll('[data-kv="' + k + '"]').forEach((e) => { e.textContent = v; }); }
+  /** The forecast from the main process (weather.js): now, then five days. */
+  function setWeather(w) {
+    const box = $('wx');
+    if (!box || !w || !Array.isArray(w.days)) return;
+    const icon = (name) => `#wx-${String(name || 'cloud').replace(/[^a-z-]/g, '')}`;
+    $('wx-place').textContent = String(w.place || '').toUpperCase();
+    $('wx-icon').setAttribute('href', icon(w.icon));
+    $('wx-temp').textContent = Number.isFinite(w.temp) ? `${w.temp}°` : '—';
+    $('wx-chance').textContent = Number.isFinite(w.chance) ? `${w.snow ? 'SNOW' : 'RAIN'} ${w.chance}%` : '';
+    const ol = $('wx-days');
+    ol.textContent = '';
+    for (const d of w.days.slice(0, 5)) {
+      const li = document.createElement('li');
+      li.title = Number.isFinite(d.chance) ? `${d.chance}%` : '';
+      const day = document.createElement('span'); day.textContent = String(d.day || '');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'wx-i');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', icon(d.icon)); svg.appendChild(use);
+      const hi = document.createElement('b'); hi.textContent = `${d.hi}°`;
+      const lo = document.createElement('em'); lo.textContent = `${d.lo}°`;
+      li.append(day, svg, hi, lo);
+      ol.appendChild(li);
+    }
+    box.hidden = false;
+  }
+
   function setStats(st) {
     Object.assign(stats, st || {});
     const ag = Array.isArray(stats.agents) ? stats.agents : [];
@@ -1733,6 +1758,7 @@
         case 'system': setSystem(e); break;
         case 'window': winAwake = e.awake !== false; setAsleep(); break;
         case 'stats': setStats(e); break;
+        case 'weather': setWeather(e); break;
         case 'conversation': setConversation(e); break;
         case 'history': {
           nativeHistory = true; history.length = 0;

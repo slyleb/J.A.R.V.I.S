@@ -395,7 +395,7 @@ test('a running job shows its progress on the HUD but is never announced until i
     // Awake, idle and quiet: everything a spoken update would have waited for.
     cfg: { ...C.DEFAULTS, checkIns: 'off' }, brain, progress: new Map(), wake: { conversationMode: true }, _state: 'idle', lastHeard: 0, lastSpokeAt: 0,
     source: { kind: 'voice' }, conv: { job() {}, progress() {} },
-    speaker: { speak: (s) => said.push(s), isSpeaking: false }, radar: stub, monitor: stub, inbox: stub, memory: stub, scheduler: stub, music: stub, ears: stub,
+    speaker: { speak: (s) => said.push(s), isSpeaking: false }, radar: stub, monitor: stub, weather: stub, inbox: stub, memory: stub, scheduler: stub, music: stub, ears: stub,
     hud: { send: (k, v) => { if (k === 'notice') notices.push(v.text); }, sendRaw() {} },
     sendStats() {}, sendConversation() {}, sendMusicStations() {},
   });
@@ -423,7 +423,7 @@ test('a soft chime says JARVIS listens again, only once he finished talking on h
   const chimes = [];
   const o = Object.assign(Object.create(Orchestrator.prototype), {
     cfg: { ...C.DEFAULTS }, brain: { isBusy: false }, speaker: em(), wake: em({ conversationMode: true, jarvisSpeaking: false }),
-    ears: em(), radar: em(), monitor: em(), inbox: em(), memory: em(), scheduler: em(), music: em({ duck() {} }), youtube: em({ duck() {}, resume() {} }),
+    ears: em(), radar: em(), monitor: em(), inbox: em(), memory: em(), scheduler: em(), music: em({ duck() {} }), youtube: em({ duck() {}, resume() {} }), weather: em(),
     hud: em({ send() {}, sendRaw() {} }), audio: { chime: (soft) => chimes.push({ soft, speaking: o.wake.jarvisSpeaking }) },
     _state: 'speaking', muted: false, disabled: false, pendingCommand: null,
     wireBrain() {}, finishedTurn() {},
