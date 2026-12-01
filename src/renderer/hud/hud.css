@@ -5,6 +5,8 @@
   --fs: clamp(13px, 0.95vw, 16px); --lab: max(11px, 0.8em); --val: max(13px, 0.92em);
   --mx: clamp(24px, 2.2vw, 44px); --my: clamp(18px, 2vh, 30px);
 }
+/* macOS "Show scroll bars: Always" (or a mouse plugged in) draws a wide white bar; keep every list on the theme's thin one. */
+* { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 body[data-state="thinking"] { --accent: var(--amber); }
 body[data-state="listening"] { --accent: var(--green); }
 body[data-state="error"] { --accent: var(--red); }
