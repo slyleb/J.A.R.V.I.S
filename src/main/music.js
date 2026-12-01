@@ -32,7 +32,7 @@ class Music extends EventEmitter {
     super();
     this.cfg = cfg;
     this.audio = audio;
-    this.favourites = (cfg.radioFavourites || []).map((d) => ({ id: d.id, name: d.name, note: d.note || 'radio', stream: d.url, group: 'favourite' }));
+    this.favourites = (cfg.radioFavourites || []).map((d) => ({ id: d.id, name: d.name, note: d.note || 'radio', stream: d.url, art: d.art || '', group: 'favourite' }));
     this.popular = [];
     this.stations = [];
     this.index = 0;

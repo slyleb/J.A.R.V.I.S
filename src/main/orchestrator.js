@@ -667,7 +667,13 @@ class Orchestrator extends EventEmitter {
         albums: v.albums.map(({ key, album, year, art, tracks }) => ({ key, album, year, art: art || '', tracks })) });
     } else if (this.musicSource === 'radio' && this.music.playing && this.radioArt) {
       const a = this.radioArt;
-      this.hud.send('music_library', { source: 'radio', artist: a.artist, photo: a.photo, album: 'radio', albums: [{ key: 'radio', album: a.album, year: '', art: a.cover, tracks: [] }] });
+      this.hud.send('music_library', { source: 'radio', artist: a.artist, photo: a.photo, album: 'radio', logo: this.music.current.art || '',
+        albums: [{ key: 'radio', album: a.album, year: '', art: a.cover, tracks: [] }] });
+    } else if (this.musicSource === 'radio' && this.music.playing && (this.cfg.radioFallbackArt || this.music.current.art)) {
+      // No song picture (many stations send no song names): a fixed picture behind, the station's logo in the corner.
+      const f = this.cfg.radioFallbackArt;
+      const photo = !f ? '' : /^(https?|file):/.test(f) ? f : require('url').pathToFileURL(f.replace(/^~(?=\/)/, require('os').homedir())).href;
+      this.hud.send('music_library', { source: 'radio', artist: this.music.current.name, photo, logo: this.music.current.art || '', album: 'radio', albums: [] });
     } else {
       this.hud.send('music_library', { source: '', albums: [] });
     }

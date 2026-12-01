@@ -1789,6 +1789,9 @@
       `<button class="trk ${t.id === e.track ? 'on' : ''}" data-key="${esc(cur.key)}" data-id="${esc(t.id)}">${img(cur.art)}<b>${esc(t.name)}</b><i>${esc(t.artist || e.artist)} — ${esc(cur.album)}</i></button>`).join('') : '');
     const on = changed && $('mus-tracks').querySelector('.trk.on'); if (on) on.scrollIntoView({ block: 'nearest' });
     setBackdrop(e.photo || (cur && cur.art) || '', e.fallback);
+    const logo = $('mus-logo');
+    if (e.logo) { if (logo.getAttribute('src') !== e.logo) { logo.onload = () => logo.classList.add('show'); logo.onerror = () => logo.classList.remove('show'); logo.src = e.logo; } }
+    else { logo.classList.remove('show'); logo.removeAttribute('src'); }
     if (setHtml($('mh-artist'), artistLines(albums.length || e.source === 'youtube' ? e.artist : ''))) fitArtist();
   }
   /** "The Velveteers" → THE / VELVETEERS, "Pink Floyd" → PINK / FLOYD: split at the space nearest the middle. */
