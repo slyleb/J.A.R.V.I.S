@@ -74,7 +74,8 @@ const DEFAULTS = {
   musicStation: 'lofi',
   radioCountry: 'IN',             // popular stations from this country (radio-browser); 'none' shows no popular list
   radioFavourites: [],
-  hiddenStations: [],             // built-in station ids left out of the player (e.g. ['ambient', 'lounge'])
+  hiddenStations: [],
+  radioFallbackArt: '',           // picture (file path or URL) behind the player when the radio song has none             // built-in station ids left out of the player (e.g. ['ambient', 'lounge'])
   announceSessions: true,
 
   telegramToken: '',
