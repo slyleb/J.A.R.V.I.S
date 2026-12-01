@@ -310,7 +310,7 @@ function sendAssistants(extra = {}) {
 }
 
 /** Another assistant takes over: its preset with the user's changes to it, and a fresh brain from the shared conversation. */
-async function switchAssistant(id, { quiet = false } = {}) {
+async function switchAssistant(id, { quiet = false, note = '' } = {}) {
   if (!orch || !exists(id, cfg)) return;
   // Another assistant whose brain can't run here stays put, and says what it needs. (Looked up again
   // first, in case Ollama was started or a key added since.) The one in use, refreshed after a change,
@@ -330,10 +330,15 @@ async function switchAssistant(id, { quiet = false } = {}) {
       return;
     }
   }
+  // The new one starts from the shared conversation, told that it is taking over from this one.
+  if (id !== cfg.assistant && orch.brain.context) orch.brain.context.handover(orch.name, assistantOf(id, cfg).name);
+  const from = orch.name;
   C.save({ assistant: id });
   Object.assign(cfg, C.load());
   const brain = require('./brain').create(cfg, found, { fresh: true });
-  orch.switchBrain(brain, { quiet });
+  orch.switchBrain(brain, { quiet: quiet || !!note });
+  // Handed over by the last assistant, with what the user needs: she picks it up and speaks first.
+  if (note) orch.handoverTurn(from, note);
   if (brain.fallback) hud.send('notice', { text: `${assistantOf(id, cfg).name} needs ${brain.fallback}, so it is thinking with ${brain.label} for now.` });
   sendHudSettings();
   sendAssistants();
@@ -568,7 +573,7 @@ function serveInbox() {
         const e = await new Promise((resolve) => { const on = (x) => { if (x.state === 'paired' || x.state === 'expired') { devices.off('pair', on); resolve(x); } }; devices.on('pair', on); setTimeout(() => resolve({ state: 'timeout' }), 180000); });
         out = e.state === 'paired' ? { ok: true, text: `Paired with ${e.name}.` } : { ok: false, text: e.state === 'expired' ? 'The code ran out.' : 'Nothing paired in 3 minutes.' };
       }
-      else if (q.op === 'agent') out = await terminalAgent(String(q.name || ''));
+      else if (q.op === 'agent') out = await terminalAgent(String(q.name || ''), { note: String(q.note || '').slice(0, 4000), after: !!q.after });
       else if (TERMINAL_OPS[q.op]) out = TERMINAL_OPS[q.op]();
       else out = { ok: false, text: 'Unknown request.' };
       try { c.end(JSON.stringify(out) + '\n'); } catch {}
@@ -601,16 +606,37 @@ const TERMINAL_OPS = {
   }),
 };
 
-/** jarvis agent <name>: switch to that agent, quietly, as a click on it in the HUD would. */
-async function terminalAgent(name) {
+/**
+ * jarvis agent <name>: switch to that agent, quietly, as a click on it in the HUD would.
+ * note: what the next one needs to know; she then speaks first and carries on with it.
+ * after: asked by the assistant in use, mid-answer: switch as soon as that answer is spoken.
+ */
+async function terminalAgent(name, { note = '', after = false } = {}) {
   const id = findByName(name, cfg);
   if (!id) return { ok: false, text: `No agent called ${name}. Agents: ${allAssistants(cfg).map((a) => a.name).join(', ')}.` };
   const to = assistantOf(id, cfg).name;
   if (id === cfg.assistant) return { ok: true, text: `${to} is already the one in use.` };
   const wait = orch.canSwitch();
+  if (wait && after && !orch.progress.size) {
+    switchWhenFree(id, note);
+    return { ok: true, text: `${to} takes over as soon as you finish this answer. Keep it to one short sentence, and don't repeat the note.` };
+  }
   if (wait) return { ok: false, text: `${to} can take over once ${wait}.` };
-  await switchAssistant(id, { quiet: true });
+  await switchAssistant(id, { quiet: true, note });
   return cfg.assistant === id ? { ok: true, text: `${to} has taken over.` } : { ok: false, text: `${to} can't take over yet. See the HUD or Settings › Brains & keys.` };
+}
+
+/** Switch once the answer in progress is done and spoken. Gives up after two minutes. */
+function switchWhenFree(id, note) {
+  const until = Date.now() + 120000;
+  const tick = () => {
+    if (cfg.assistant === id) return;
+    const free = !orch.canSwitch() && !orch.speaker.isSpeaking;
+    if (free) return switchAssistant(id, { note });
+    if (Date.now() < until) setTimeout(tick, 700);
+    else log(`assistant: gave up handing over to ${assistantOf(id, cfg).name}, still busy`);
+  };
+  setTimeout(tick, 700);
 }
 
 /** The jarvis chat's second connection: what happens outside its own turns, as JSON lines, until it closes. */

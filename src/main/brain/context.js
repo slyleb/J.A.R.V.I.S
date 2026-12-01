@@ -175,11 +175,13 @@ class Context {
   /**
    * Another assistant takes over: its fresh session starts from the summary and the latest turns,
    * without waiting for a new summary. Older lines stay here for the next one.
+   * from/to: the names, so the new one knows it just took over and isn't reading someone else's notes.
    */
-  handover() {
+  handover(from = '', to = '') {
     const all = this.lines;
     this.lines = all.slice(-KEEP);
     this.carried = this.carryText();
+    if (from && to && from !== to && this.carried) this.carried = `TAKING OVER\nYou are ${to}. You have just taken over this conversation from ${from}, at the user's request. The turns below are the same conversation, with ${from} answering: the user expects you to know them and carry on from where ${from} left off, not to start over.\n\n${this.carried}`;
     this.lines = all;
     this.save();
     return this.carried;
