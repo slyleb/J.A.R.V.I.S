@@ -17,7 +17,7 @@ const WAKE_PHRASES = ['wake up', 'wakeup', 'wake', 'back up', 'backup', 'wake-up
   '醒醒', '醒醒吧', '醒来', '起床', '在吗', '开始听', '听着'];
 const SLEEP_PHRASES = ['sleep', 'go to sleep', 'sleep now', 'stop listening', 'that will be all', "that'll be all", 'dismissed',
   'dors', 'va dormir', 'va te coucher', 'bonne nuit', "arrete d'ecouter", 'arrete d ecouter', 'ce sera tout',
-  '睡吧', '去睡吧', '睡觉', '休息吧', '去休息', '别听了', '就这样吧'];
+  '睡吧', '去睡吧', '睡觉', '休息吧', '去休息', '休息了', '可以休息了', '别听了', '就这样吧'];
 const STANDBY_PHRASES = ['standby', 'stand by', 'go to standby', 'on standby', 'mute', 'mute yourself', '待机', '静音'];
 // Said on their own, these act without "over".
 const CONTROL_WORDS = new Set([...SLEEP_PHRASES, ...STANDBY_PHRASES, 'stop', 'wait', 'cancel', 'hold on', 'never mind', 'shut up', 'quiet', 'enough',
