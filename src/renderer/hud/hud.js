@@ -249,11 +249,12 @@
   const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(', ');
   function agentAccent(t) {
     const root = document.documentElement.style, me = assistants.find((a) => a.id === current) || assistants[0];
-    root.removeProperty('--cyan'); root.removeProperty('--rgb');
+    root.removeProperty('--cyan'); root.removeProperty('--rgb'); root.removeProperty('--orb');
     const css = getComputedStyle(document.documentElement);
     root.setProperty('--theme-cyan', css.getPropertyValue('--cyan').trim());
     root.setProperty('--theme-rgb', css.getPropertyValue('--rgb').trim());
-    if (me && okColor(me.color)) { root.setProperty('--cyan', me.color); root.setProperty('--rgb', rgbOf(me.color)); }
+    // The orb too: a theme's own orb colour (Stark's green) gives way to the agent's.
+    if (me && okColor(me.color)) { root.setProperty('--cyan', me.color); root.setProperty('--rgb', rgbOf(me.color)); root.setProperty('--orb', me.color); }
     applyThemeToScene(t || jarvisTheme.current());
   }
   agentAccent();
