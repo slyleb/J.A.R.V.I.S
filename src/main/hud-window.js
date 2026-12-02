@@ -86,6 +86,7 @@ class HudWindow extends EventEmitter {
         for (const js of this.backlog) this.exec(js);
         this.backlog = [];
         this.send('window', { awake: this.visible });
+        this.emit('ready');   // first load or a reload: parts that only send on change send again
       } else if (msg.type === 'text' && msg.text) {
         this.emit('text', String(msg.text));
       } else if (msg.type === 'action' && msg.name) {

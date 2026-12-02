@@ -355,6 +355,7 @@ class Orchestrator extends EventEmitter {
     });
     this.monitor.on('update', (s) => { hud.send('system', s); this.sendStats(); });
     this.weather.on('update', (w) => hud.send('weather', w));
+    if (hud.on) hud.on('ready', () => { if (this.weather.last) hud.send('weather', this.weather.last); });
     // Shown again (or reloaded): the last forecast, without waiting 15 minutes for the next.
     if (hud.on) hud.on('visible', (on) => { this.monitor.pace(on ? 3000 : 15000); if (on && this.weather.last) hud.send('weather', this.weather.last); });
     this.inbox.on('event', (ev) => this.handleHookEvent(ev));
