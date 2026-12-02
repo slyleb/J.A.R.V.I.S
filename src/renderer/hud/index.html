@@ -84,12 +84,6 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
         <li id="s-stt"><span>APPLE SPEECH</span><i></i><b>●</b></li>
         <li id="s-tg"><span>TELEGRAM</span><i></i><b>○</b></li>
       </ul>
-      <!-- the forecast (Open-Meteo): now, then the next five days -->
-      <div id="wx" hidden>
-        <div class="h">WEATHER <em id="wx-place"></em></div>
-        <div class="wx-now"><svg class="wx-i"><use id="wx-icon" href="#wx-cloud"/></svg><b id="wx-temp">—</b><span id="wx-chance"></span></div>
-        <ol class="wx-days" id="wx-days"></ol>
-      </div>
     </div>
     <!-- weather icons: thin strokes in the theme colour -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -110,6 +104,14 @@ if(q.get('desk')==='1'){var h=document.documentElement;h.classList.add('desk');h
     <div id="tr">
       <div id="clock">00:00:00</div>
       <div id="date">—</div>
+      <!-- the forecast (Open-Meteo): now, then the next five days -->
+      <div id="wx" hidden>
+        <div class="wx-now">
+          <svg class="wx-i wx-big"><use id="wx-icon" href="#wx-cloud"/></svg>
+          <div class="wx-txt"><b id="wx-temp">—</b><span><em id="wx-place"></em><em id="wx-chance"></em></span></div>
+        </div>
+        <ol class="wx-days" id="wx-days"></ol>
+      </div>
       <ul class="kv r">
         <li><span>STATE</span><i></i><b id="r-state">BOOTING</b></li>
         <li><span>MODEL</span><i></i><b id="r-model">—</b></li>
