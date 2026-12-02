@@ -138,14 +138,15 @@ html.desk #brand .word { -webkit-app-region: drag; }
 #tr { position: absolute; right: var(--mx); top: var(--my); bottom: 150px; width: clamp(300px, 24vw, 420px); text-align: right; display: flex; flex-direction: column; align-items: flex-end; min-height: 0; }
 #clock { font: 500 clamp(32px, 2.6vw, 48px)/1 var(--mono); letter-spacing: 0.1em; color: var(--bright); text-shadow: 0 0 18px rgba(var(--rgb), calc(0.45 * var(--glow))); }
 #date { margin-top: 6px; font-size: var(--lab); letter-spacing: 0.2em; color: var(--muted); }
-#tr .kv { margin-top: 14px; }
-.power { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 6px 0; }
+#tr .kv { margin-top: 10px; }
+#tr .kv li { padding: 0; line-height: 1.3; }   /* tight, so the waveform and the chat get the room */
+.power { display: inline-flex; align-items: center; gap: 10px; margin-top: 6px; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 0; }
 .power b { font: 500 var(--lab) var(--mono); letter-spacing: 0.22em; }
 .power i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
 .power:hover b { color: var(--text); }
 body[data-state="muted"] .power i { background: var(--grey); box-shadow: none; }
 
-#wave { width: 100%; height: 30px; margin-top: 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 2px; flex: none; }
+#wave { width: 100%; height: 30px; margin-top: 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 2px; flex: none; }
 #lf { width: 100%; flex: 1; min-height: 0; margin-top: 14px; display: flex; flex-direction: column; text-align: left; }
 #lf .h { margin-top: 0; }
 #wave i { display: block; width: 2px; height: 24px; transform: scaleY(0.083); will-change: transform; background: var(--accent); border-radius: 1px; box-shadow: 0 0 5px var(--accent); opacity: 0.85; }
