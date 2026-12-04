@@ -94,8 +94,19 @@ function kindOf(m) {
 
 /** Message text made sayable: no markup, links named, one line. */
 function sayable(text, fr) {
+  const link = fr ? 'un lien web' : 'a web link', path = fr ? 'un chemin de fichier' : 'a file path';
   return String(text || '')
-    .replace(/https?:\/\/\S+/g, fr ? 'un lien' : 'a link')
+    // Network shares and file URLs are paths; everything else with a scheme, www. or domain/… is a web link.
+    .replace(/\b(?:file|smb|afp|nfs|ftp):\/\/[^\n]*/gi, ` ${path} `)
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, ` ${link} `)
+    .replace(/\bwww\.\S+/gi, ` ${link} `)
+    .replace(/\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\/\S*/gi, ` ${link} `)
+    // Mac/Unix paths (/Volumes/…, ~/…) and Windows paths run to the end of the line: they often hold spaces.
+    .replace(/(^|[\s("'«])(?:~|\/)[^\s\/]*\/[^\n]*/g, `$1${path} `)
+    .replace(/(^|[\s("'«])(?:[a-z]:\\|\\\\)[^\n]*/gi, `$1${path} `)
+    // Several in a row are said once, in the plural.
+    .replace(new RegExp(`(?:${link}\\s*[,;]?\\s*){2,}`, 'g'), fr ? 'des liens web ' : 'web links ')
+    .replace(new RegExp(`(?:${path}\\s*[,;]?\\s*){2,}`, 'g'), fr ? 'des chemins de fichier ' : 'file paths ')
     .replace(/[*_~`>#|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -211,6 +222,7 @@ function announcePrompt(line, items) {
   }
   p += `\n\nReply with exactly this text, word for word, and nothing else:\n${line}`;
   if (items.length) {
+    p += '\n\nNever read a web link or a file path out loud, not even when asked to read a message again: just say "un lien web" or "un chemin de fichier".';
     p += '\n\nIf the user later asks you to answer one of these people, write the reply, read back the exact text and who it goes to (first name only, never the last name or the messaging app), and ask them to confirm. Send it with the Beeper send_message tool (that chatID) only after the user explicitly confirms, for example "envoie" or "oui". Without that confirmation, never send anything.';
   }
   return p;

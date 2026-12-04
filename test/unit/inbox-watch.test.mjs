@@ -51,6 +51,11 @@ test('the spoken lines: sender, attachments, long text cut short', () => {
   assert.equal(messagesLine([m('c1', 'David', "t'es dispo demain pour le rendu ?")], true), "Message de David : t'es dispo demain pour le rendu ?");
   assert.equal(messagesLine([m('c1', 'David', '', { kind: 'IMAGE' })], true), 'Message de David : une photo.');
   assert.equal(messagesLine([m('c1', 'Anthony Lyu', 'salut')], true), 'Message de Anthony : salut.');
+  assert.equal(messagesLine([m('c1', 'Anthony', 'regarde https://youtu.be/abc?x=1 trop drôle')], true), 'Message de Anthony : regarde un lien web trop drôle.');
+  assert.equal(messagesLine([m('c1', 'Anthony', '/Volumes/VADOR/works/gino camaro/sh010/comp_v012.mov')], true), 'Message de Anthony : un chemin de fichier.');
+  assert.equal(messagesLine([m('c1', 'Anthony', 'smb://vador.local/works')], true), 'Message de Anthony : un chemin de fichier.');
+  assert.equal(messagesLine([m('c1', 'Anthony', 'https://a.com https://b.com')], true), 'Message de Anthony : des liens web.');
+  assert.equal(messagesLine([m('c1', 'Anthony', 'prix 1/2 et 3/4 du budget')], true), 'Message de Anthony : prix 1/2 et 3/4 du budget.');
   assert.equal(messagesLine([m('c1', '+1 514 555 0000', 'salut')], true), 'Message de +1 514 555 0000 : salut.');
   assert.equal(messagesLine([m('c1', 'David', 'Regarde', { kind: 'IMAGE' })], true), 'Message de David : une photo. Regarde.');
   const long = cut('mot '.repeat(80).trim(), true);
