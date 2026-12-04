@@ -8,7 +8,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken']);
+const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'beeperToken']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -82,6 +82,9 @@ const DEFAULTS = {
   weatherLon: -73.5878,
   weatherLocale: '',              // day names: '' = Chinese for a Mandarin assistant, else French (lun., mar.)
   announceSessions: true,
+  announceMessages: true,         // say new direct messages from Beeper Desktop (needs beeperToken)
+  announceDeliveries: true,       // say when an email reports a package delivered (Spark CLI)
+  beeperToken: '',                // Beeper Desktop > Settings > Integrations > + next to Approved connections (read access is enough)
 
   telegramToken: '',
   telegramChatId: 0,
