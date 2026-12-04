@@ -1081,6 +1081,7 @@ class Orchestrator extends EventEmitter {
       this.state = 'idle';
     }
     log(`standby ${on ? 'on' : 'off'}`);
+    this.emit('standby', on);
   }
 
   newConversation() {

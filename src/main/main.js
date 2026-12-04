@@ -19,7 +19,7 @@ if (process.env.JARVIS_TEST_MUTE) app.commandLine.appendSwitch('mute-audio');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-let cfg, hud, orch, audio, tray, telegram, setupWin = null, found = null, testAudio = null;
+let cfg, hud, orch, audio, tray, telegram, inboxWatch, setupWin = null, found = null, testAudio = null;
 const flags = new Set(process.argv.slice(1));
 // Started by the jarvis command: no HUD and no mic until asked for (jarvis hud, jarvis listen).
 const headless = flags.has('--headless');
@@ -103,6 +103,12 @@ function startJarvis(brains) {
   lap('other devices');
   orch.start(!flags.has('--no-voice') && !headless);
   lap('the orchestrator start');
+  // New direct messages and delivered packages, said out loud. The end-to-end tests leave the real inbox alone.
+  if (!process.env.JARVIS_TEST_MUTE) {
+    const { InboxWatch } = require('./inbox-watch');
+    inboxWatch = new InboxWatch(cfg, orch);
+    inboxWatch.start();
+  }
   watchRestart();
 }
 
@@ -183,6 +189,7 @@ app.on('window-all-closed', () => { if (!hud) app.quit(); });
 app.on('before-quit', () => {
   if (orch) orch.shutdown();
   if (telegram) telegram.stop();
+  if (inboxWatch) inboxWatch.stop();
   if (devices) devices.stop();
   if (hud) hud.destroy();
 });
@@ -267,7 +274,7 @@ ipcMain.handle('setup:save', (e, patch) => (fromSetup(e) ? setupSave(patch) : fa
 // Settings the HUD can change live. Keys, Telegram and the brain provider stay in Setup.
 const HUD_KEYS = ['ttsEngine', 'kokoroVoice', 'kokoroSpeed', 'edgeVoice', 'nativeVoice', 'elevenLabsModel',
   'sttEngine', 'appleSpeech', 'speechLocale', 'commandSilenceSeconds', 'requireEndWord', 'echoCancel', 'listenChime', 'voiceVolume', 'voiceMuted',
-  'model', 'effort', 'agentModel', 'screenControl', 'morningBriefing', 'checkIns', 'honorific', 'announceSessions', 'autoHide', 'worker', 'greetOnStart',
+  'model', 'effort', 'agentModel', 'screenControl', 'morningBriefing', 'checkIns', 'honorific', 'announceSessions', 'announceMessages', 'announceDeliveries', 'autoHide', 'worker', 'greetOnStart',
   'desktopMode', 'desktopOpacity', 'desktopBlur', 'desktopBehind'];
 
 /** The assistants for the HUD: who is in use, and what each one is, with the user's changes. */
