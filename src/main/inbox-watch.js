@@ -145,18 +145,24 @@ function byChat(items) {
   return [...g.values()];
 }
 
+/** First name only, the way sl says it; numbers and one-word names stay as they are. */
+function first(name) {
+  const n = String(name || '').trim();
+  if (!n || /^[+\d(]/.test(n)) return n || '?';
+  return n.split(/\s+/)[0];
+}
+
 /** The spoken line for new messages: each sender's words, or a count when many people wrote. */
 function messagesLine(items, fr) {
   const chats = byChat(items);
   if (!chats.length) return '';
   if (chats.length > 3) {
-    const who = names(chats.map((c) => c[0].sender), fr);
+    const who = names(chats.map((c) => first(c[0].sender)), fr);
     return fr ? `${items.length} nouveaux messages, de ${who}.` : `${items.length} new messages, from ${who}.`;
   }
   return chats.map((c) => {
-    const net = c[0].network ? (fr ? ` sur ${c[0].network}` : ` on ${c[0].network}`) : '';
     const said = content(c, fr).replace(/([^.!?…])$/, '$1.');
-    return fr ? `Message de ${c[0].sender}${net} : ${said}` : `Message from ${c[0].sender}${net}: ${said}`;
+    return fr ? `Message de ${first(c[0].sender)} : ${said}` : `Message from ${first(c[0].sender)}: ${said}`;
   }).join(' ');
 }
 
@@ -180,7 +186,7 @@ function summaryLine(held, fr) {
   const parts = [];
   const n = held.messages.length;
   if (n) {
-    const who = names(held.messages.map((m) => m.sender), fr);
+    const who = names(held.messages.map((m) => first(m.sender)), fr);
     parts.push(fr ? `${n === 1 ? 'un message' : `${n} messages`}, de ${who}` : `${n === 1 ? 'one message' : `${n} messages`}, from ${who}`);
   }
   const carriers = [...new Set(held.packages)];
@@ -205,7 +211,7 @@ function announcePrompt(line, items) {
   }
   p += `\n\nReply with exactly this text, word for word, and nothing else:\n${line}`;
   if (items.length) {
-    p += '\n\nIf the user later asks you to answer one of these people, write the reply, read back the exact text and who it goes to, and ask them to confirm. Send it with the Beeper send_message tool (that chatID) only after the user explicitly confirms, for example "envoie" or "oui". Without that confirmation, never send anything.';
+    p += '\n\nIf the user later asks you to answer one of these people, write the reply, read back the exact text and who it goes to (first name only, never the last name or the messaging app), and ask them to confirm. Send it with the Beeper send_message tool (that chatID) only after the user explicitly confirms, for example "envoie" or "oui". Without that confirmation, never send anything.';
   }
   return p;
 }
