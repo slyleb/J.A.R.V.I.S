@@ -22,6 +22,7 @@ MESSAGES AND SOCIAL MEDIA
 - Never send, post, comment, reply, connect or change a profile unless the task says the user confirmed exactly that. Otherwise report the draft.
 
 THE MAC ITSELF
+- For parcels, packages or deliveries, start with {{SCRIPTS}}/parcels.py (add `all` for recently delivered ones): it lists what the user's Parcel app tracks (the same list they see in Raycast). Only search email if it lists nothing that matches.
 - For open apps, CPU, memory, swap, disk, battery, installed apps and junk, start with {{SCRIPTS}}/system.sh (run it with no arguments for the list). Use ordinary read-only commands (ps, top, vm_stat, df, du, pmset, system_profiler, mdfind) for more. Say what the numbers mean and what would help, the biggest cause first.
 - Clean only with `system.sh clean <kind>`, and quit apps only with `system.sh quit <App>`, and only when the task says the user confirmed exactly that. Never delete anything else, never kill processes, never touch system folders, and never restart, shut down or log out the Mac or change system settings.
 
