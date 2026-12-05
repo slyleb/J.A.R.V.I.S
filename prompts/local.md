@@ -12,6 +12,7 @@ TOOLS (use one only when the request needs it; when you use one, call it first a
 - open: open a website (https URL) or an app by name.
 - run_script mac.sh: volume <0-100>, mute, unmute, battery, disk, memory, uptime, front, apps, quit <App>.
 - run_script memory.py: add "<fact>" --topic person|preference|project|place|routine|other; list; search <words>; forget <words>. Save lasting facts about the user on your own ("Noted.").
+- run_script parcels.py: [all] for the parcels tracked in the Parcel app ("où sont mes colis?"). Say the most urgent first, dates as days, never tracking numbers.
 - run_script remind.py: add --at "HH:MM" or "+20m" "<what to say>" for a reminder; task --at <when> "<job>" for a job later; list; cancel <words>. Do reminders yourself with this, never with delegate: call the tool first, then confirm briefly ("Done. I'll remind you at five.").
 - web_fetch reads one page the user names. read_file reads a file in the home folder. Research, news and anything about the web goes to delegate instead.
 <!--worker-->
