@@ -367,6 +367,7 @@ class Orchestrator extends EventEmitter {
       if (playing) this.lookUpRadioArt(title);
     });
     this.youtube.on('change', (playing) => { if (playing) { if (this.music.playing) this.music.stop(); this.apple?.pause(); } this.sendNowPlaying(); this.sendMusicLibrary(); this.updateEcho(); });
+    this.youtube.on('mixes', () => this.sendMusicStations());
     this.youtube.resume();
     // Apple Music, whether JARVIS or the user started it in the Music app.
     if (this.apple) this.apple.on('change', () => {
