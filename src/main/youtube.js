@@ -28,7 +28,8 @@ const PRESETS = [
 // sl's private "music" playlist: the long noir-jazz / trip-hop mixes with 70s
 // poster covers, plus two deep-house mixes sl kept. Each plays inside the playlist, so YouTube goes on to the next.
 const LIST = 'PLOIKGlagEnGA';
-const MIXES = [
+// Short names for the mixes sl named by hand; a mix added later gets a short form of its YouTube title.
+const KNOWN = [
   ['OVumTCIuGpo', 'Cigarette Weather', 'Artists Utopia'], ['pGuvWU_1j-o', 'Silver Static Blue', 'Jazz Haze'],
   ['TPPfSircQZU', 'Hollow Motel', 'Jazz Haze'], ['MfzVydaHYEU', 'Gold Dust Tempo', 'Enjoy Jazz'],
   ['R8kQ6J9o9KE', 'Midnight Rendezvous', 'Jazz Vinyl Club'], ['rGN77YOxAcU', 'Static Lullaby', 'Jazz Haze'],
@@ -45,10 +46,21 @@ const MIXES = [
   ['9DfUS5g6XO0', 'Toxic Frequency', 'gguan musci'], ['VWX-L5IAihY', 'Tremolo Afterglow', 'Enjoy Jazz'],
   ['EOtzIAv_o_M', 'Smoke & Jazz', 'VELVET STATIC'], ['o5LQCjLQOGA', 'After Dark · Hypnotic Deep House', 'DREAM SOUNDS'], ['F2zON9ZfuQg', 'Cruel Supremacy', 'gguan musci'],
   ['VUHVvSTo4Sk', 'Shadow Pulse', 'gguan musci'], ['fLrYUJCRaws', 'Lowlight Confession', 'Enjoy Jazz'],
-].map(([v, name, note]) => ({
-  id: 'mix-' + v, name, note, group: '70s noir mixes',
+];
+const NAMES = new Map(KNOWN.map(([v, name]) => [v, name]));
+const MIXES_FILE = path.join(os.homedir(), '.jarvis', 'youtube-mixes.json');
+const shortTitle = (t) => { const s = String(t).split(/\s+(?:\/\/|\||—|–|-)\s+/)[0].trim(); return s.length > 42 ? s.slice(0, 40).trim() + '…' : s; };
+const toMix = ([v, name, note]) => ({
+  id: 'mix-' + v, name: NAMES.get(v) || shortTitle(name), note, group: '70s noir mixes',
   url: `https://www.youtube.com/watch?v=${v}&list=${LIST}`, thumb: `https://i.ytimg.com/vi/${v}/mqdefault.jpg`,
-}));
+});
+// The playlist as last read from YouTube (see YouTube.syncMixes), else the list above.
+let MIXES = KNOWN.map(toMix);
+try { const c = JSON.parse(fs.readFileSync(MIXES_FILE, 'utf8')); if (Array.isArray(c) && c.length) MIXES = c.map(toMix); } catch {}
+
+// Reads the private playlist with sl's YouTube sign-in, from inside the YouTube tab (Chrome's execute
+// javascript cannot wait, so this stores the answer in window.__jvMixes for a second call to read).
+const READ_LIST_JS = `window.__jvMixes=null;fetch('/playlist?list=${LIST}',{credentials:'include'}).then(r=>r.text()).then(h=>{const m=h.match(/var ytInitialData = (\\{.*?\\});<\\/script>/s);if(!m)return;const out=[];(function w(o){if(!o||typeof o!=='object')return;if(o.playlistVideoRenderer){const r=o.playlistVideoRenderer;if(r.videoId)out.push([r.videoId,(r.title&&r.title.runs||[]).map(x=>x.text).join(''),(r.shortBylineText&&r.shortBylineText.runs||[]).map(x=>x.text).join('')]);return;}for(const k in o)w(o[k]);})(JSON.parse(m[1]));window.__jvMixes=JSON.stringify(out);}).catch(()=>{});'ok'`;
 
 // Keeps the chosen volume applied to any <video> YouTube creates later.
 const KEEP_JS = "if(!window.__jvTimer){window.__jvTimer=setInterval(()=>{document.querySelectorAll('video').forEach(e=>{if(window.__jv!==undefined&&Math.abs(e.volume-window.__jv)>0.01)e.volume=window.__jv;})},1000)}";
@@ -114,6 +126,7 @@ class YouTube extends EventEmitter {
     this.videoId = '';
     this.timer = null;
     this.jsWarned = false;
+    this.synced = false;
   }
 
   /** Cover of the video playing: the full-size one, and a smaller one every video has. */
@@ -151,7 +164,7 @@ class YouTube extends EventEmitter {
       try { fs.writeFileSync(WIN_FILE, JSON.stringify(this.win)); } catch {}
     }
     // The page needs a moment before scripts can reach its <video>.
-    setTimeout(() => { if (firstResult) this.js(FIRST_RESULT_JS); this.applyVolume(); }, 2500);
+    setTimeout(() => { if (firstResult) this.js(FIRST_RESULT_JS); this.applyVolume(); this.syncMixes(); }, 2500);
     this.watch();
   }
 
@@ -175,6 +188,7 @@ class YouTube extends EventEmitter {
     this.emit('change', true, this.title);
     this.applyVolume();
     this.watch();
+    this.syncMixes();
   }
 
   /** Follows the tab: the next video in a playlist, or the window closed by hand. */
@@ -193,6 +207,24 @@ class YouTube extends EventEmitter {
         this.emit('change', true, this.title);
       }
     }, 3000);
+  }
+
+  /** Once per run: reads sl's playlist from YouTube so mixes he adds get a button. Emits 'mixes' when it changed. */
+  async syncMixes() {
+    if (this.synced || !this.win) return;
+    const w = this.win;
+    if (await osa(RUN_JS, [READ_LIST_JS, w.w, w.t]) === null) return;
+    await new Promise((r) => setTimeout(r, 4000));
+    const out = await osa(RUN_JS, ['window.__jvMixes||""', w.w, w.t]);
+    let list; try { list = JSON.parse(out); } catch { return; }
+    if (!Array.isArray(list) || !list.length) return;
+    this.synced = true;
+    const ids = list.map(([v]) => v).join();
+    if (ids === MIXES.map((m) => m.id.slice(4)).join()) return;
+    MIXES = list.map(toMix);
+    try { fs.writeFileSync(MIXES_FILE, JSON.stringify(list)); } catch {}
+    log(`youtube: playlist read, ${MIXES.length} mixes`);
+    this.emit('mixes');
   }
 
   stopped() {
