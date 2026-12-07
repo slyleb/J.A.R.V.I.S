@@ -213,11 +213,13 @@ class YouTube extends EventEmitter {
   async syncMixes() {
     if (this.synced || !this.win) return;
     const w = this.win;
-    if (await osa(RUN_JS, [READ_LIST_JS, w.w, w.t]) === null) return;
-    await new Promise((r) => setTimeout(r, 4000));
-    const out = await osa(RUN_JS, ['window.__jvMixes||""', w.w, w.t]);
-    let list; try { list = JSON.parse(out); } catch { return; }
-    if (!Array.isArray(list) || !list.length) return;
+    if (await osa(RUN_JS, [READ_LIST_JS, w.w, w.t], (m) => log(`youtube: playlist read failed: ${m}`)) === null) return;
+    let list = null;
+    for (let i = 0; i < 10 && !list; i++) {   // the playlist page is large: give it up to 20 s
+      await new Promise((r) => setTimeout(r, 2000));
+      try { list = JSON.parse(await osa(RUN_JS, ['window.__jvMixes||""', w.w, w.t])); } catch {}
+    }
+    if (!Array.isArray(list) || !list.length) { log('youtube: could not read the playlist'); return; }
     this.synced = true;
     const ids = list.map(([v]) => v).join();
     if (ids === MIXES.map((m) => m.id.slice(4)).join()) return;
