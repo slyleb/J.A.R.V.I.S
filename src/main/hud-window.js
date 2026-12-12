@@ -52,7 +52,7 @@ class HudWindow extends EventEmitter {
       // and the music play in the audio window, and every timer that matters runs in main.
       webPreferences: { preload: path.join(__dirname, '..', 'preload', 'hud.js'), contextIsolation: true, sandbox: true, backgroundThrottling: true },
     });
-    const query = { theme: theme.theme || 'jarvis', mode: theme.mode || 'dark' };
+    const query = { theme: theme.theme || 'jarvis', mode: theme.mode || 'dark', rest: String(theme.restFps || 10) };
     if (desktop) Object.assign(query, { desk: '1', opacity: String(desktop.opacity) });
     this.win.loadFile(path.join(__dirname, '..', 'renderer', 'hud', 'index.html'), { query });
     if (!hidden) this.win.once('ready-to-show', () => this.win.show());

@@ -134,7 +134,7 @@ function liveState() {
 /** Theme for new windows; "system" resolved now (the page keeps following macOS). */
 function themeOf(c) {
   const light = c.themeMode === 'light' || (c.themeMode === 'system' && !nativeTheme.shouldUseDarkColors);
-  return { theme: c.theme, mode: c.themeMode, background: light ? '#f4f5f7' : '#03050d' };
+  return { theme: c.theme, mode: c.themeMode, background: light ? '#f4f5f7' : '#03050d', restFps: c.hudRestFps };
 }
 
 /** Desktop mode's look for the HUD window, or null when it has a normal frame. */

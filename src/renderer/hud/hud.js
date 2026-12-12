@@ -1028,7 +1028,9 @@
 
   // 30 frames a second while something is happening, 10 at rest (the scene barely moves then), 4 on
   // the other tabs, and none while the window is hidden. Full rate cost most of a CPU core.
-  const BUSY_MS = 1000 / 30, REST_MS = 1000 / 10, AWAY_MS = 250;
+  // The rest rate is the hudRestFps setting (config.json), 10 when unset.
+  const REST_FPS = Math.min(30, Math.max(1, Number((location.search.match(/[?&]rest=(\d+)/) || [])[1]) || 10));
+  const BUSY_MS = 1000 / 30, REST_MS = 1000 / REST_FPS, AWAY_MS = 250;
   // Asleep while the window is hidden, minimised or in the background (main says which): the loop
   // stops and every animation pauses (body.asleep), until the user comes back to it.
   let winAwake = true, loopStopped = false;
