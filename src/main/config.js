@@ -35,6 +35,7 @@ const DEFAULTS = {
   desktopOpacity: 0,              // desktop mode: the HUD's own background, 0 (clear) to 100 (solid)
   desktopBlur: 0,                 // desktop mode: macOS frosted glass behind the HUD, 0 (off) to 100, in steps of 25
   desktopBehind: false,           // desktop mode: stay behind other windows, like a desktop widget
+  hudRestFps: 10,                 // the reactor's frames a second while JARVIS is idle (1 to 30; lower = less GPU, applies after a restart)
   morningBriefing: true,          // briefing on the first "wake up" of the morning
   checkIns: 'sometimes',          // proactive check-ins while awake and quiet: off | sometimes (~3 h) | often (~90 min)            // agents may use Mac apps outside Chrome (Accessibility, mouse, keyboard), after asking
   anthropicApiKey: '',
@@ -183,7 +184,7 @@ const ENUMS = {
 const RANGES = {
   commandSilenceSeconds: [0.5, 15], awakeIdleSeconds: [0, 3600], pauseGraceSeconds: [1, 30], kokoroSpeed: [0.5, 2],
   musicVolume: [0, 1], voiceVolume: [0, 1], maxSpokenSentences: [1, 999],
-  desktopOpacity: [0, 100], desktopBlur: [0, 100],
+  desktopOpacity: [0, 100], desktopBlur: [0, 100], hudRestFps: [1, 30],
 };
 
 /** Hand-edited or junk values fall back to something that works. */

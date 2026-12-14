@@ -172,6 +172,8 @@ class YouTube extends EventEmitter {
    *  (player, poster, volume, fade) instead of forgetting it. */
   async resume() {
     if (!this.win || this.playing) return;
+    // Asking a closed Chrome anything opens it: only look if it is already running.
+    if (await osa('return application "Google Chrome" is running') !== 'true') return;
     const url = await osa(URL_OF, [this.win.w, this.win.t]);
     if (url === null) { this.win = null; return; }
     let v = null; try { const u = new URL(url); if (/youtube\.com$/.test(u.hostname)) v = u.searchParams.get('v'); } catch {}
