@@ -22,7 +22,10 @@ const { assistantOf, findByName, exists } = require('./assistants');
 const SWITCH_TO = /^(?:(?:please |can you |could you )?(?:switch|change|swap)(?: over)? to|let|bring in) ([a-z0-9 ]{2,30}?)(?: take over| in)?(?: please)?$/;
 
 const STOP_WORDS = ['wait', 'stop', 'hold on', 'cancel', 'never mind', 'nevermind', 'quiet', 'shut up', "that's all", 'thats all', 'enough', 'okay stop', 'ok stop'];
+// Waiting phrases, said when an answer takes a moment; never the same one twice in a row. Your own list
+// goes in "fillerPhrases" in ~/.jarvis/config.json and is used instead of these.
 const FILLERS = ['On it.', 'One moment.', 'Right away.', 'Let me see.'];
+const FR_FILLERS = ['Un instant.', 'Une seconde.', 'Je regarde ça.', 'Deux secondes.'];
 const ZH_FILLERS = ['好的。', '稍等。', '马上。', '我看看。'];
 const ACK_MS = 1800;             // say a filler if the brain hasn't spoken by then
 const ECHO_OFF_MS = 5000;        // echo cancellation stays on this long after JARVIS and the music go quiet
@@ -907,11 +910,28 @@ class Orchestrator extends EventEmitter {
   filler() {
     if (this.fillerSpoken || this.replyText || !this.speaksAloud || !this.awake || this.disabled || this.speaker.isSpeaking) return;
     this.fillerSpoken = true;
-    this.speaker.speak(pick(this.line([...FILLERS, `One moment, ${this.cfg.honorific}.`], [...ZH_FILLERS, `稍等一下，${this.cfg.honorific}。`])));
+    this.speaker.speak(this.fillerLine());
+  }
+
+  /** The waiting phrase: the user's own, else the Mandarin, French or English ones; not the last one again. */
+  fillerLine() {
+    const h = this.cfg.honorific;
+    const own = this.cfg.fillerPhrases || [];
+    const list = own.length ? own : isChinese(this.cfg) ? [...ZH_FILLERS, `稍等一下，${h}。`]
+      : this.speaksFrench() ? FR_FILLERS : [...FILLERS, `One moment, ${h}.`];
+    const fresh = list.filter((s) => s !== this.lastFiller);
+    this.lastFiller = pick(fresh.length ? fresh : list);
+    return this.lastFiller;
+  }
+
+  /** French for this turn's fixed lines: the speech locale is fr-*, or the words just heard were French. */
+  speaksFrench() {
+    const heard = this.source && this.source.kind === 'voice' && this.wake && this.wake.lastText ? this.wake.lastText : this.currentCommand;
+    return /^fr/i.test(String(this.cfg.speechLocale || '')) || spokeFrench(heard);
   }
 
   handOffLine(description) {
-    const line = isChinese(this.cfg) ? `好的，${this.cfg.honorific}，这就去办。`
+    const line = isChinese(this.cfg) ? `好的，${this.cfg.honorific}，这就去办。` : this.speaksFrench() ? 'Je m\'en occupe.'
       : /^\w+ing\b/i.test(description) ? `${cap(description)} now, ${this.cfg.honorific}.` : `On it, ${this.cfg.honorific}.`;
     this.replyText = line;
     this.hud.send('reply', { text: line });
