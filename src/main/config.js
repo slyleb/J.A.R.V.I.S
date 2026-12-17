@@ -68,6 +68,7 @@ const DEFAULTS = {
   elevenLabsVoiceId: 'JBFqnCBsd6RMkjVDRZzb',   // "George", British
   elevenLabsModel: 'eleven_flash_v2_5',
   maxSpokenSentences: 99,
+  fillerPhrases: [],              // your own waiting phrases ("Un instant.", …); empty = the built-in ones for your language
 
   musicVolume: 0.3,
   voiceVolume: 1,                 // the agents' voice, 0 to 1 (the speaker button next to the mic)
@@ -206,6 +207,7 @@ function sanitize(cfg) {
   cfg.desktopOpacity = Math.round(cfg.desktopOpacity);
   cfg.desktopBlur = Math.round(cfg.desktopBlur / 25) * 25;   // macOS offers steps, not a strength
   for (const k of ['assistantSettings', 'customAssistants']) if (!cfg[k] || typeof cfg[k] !== 'object' || Array.isArray(cfg[k])) cfg[k] = {};
+  cfg.fillerPhrases = Array.isArray(cfg.fillerPhrases) ? cfg.fillerPhrases.filter((w) => typeof w === 'string' && w.trim()).map((w) => w.trim()) : [];
   for (const k of ['wakeWords', 'endWords']) {
     cfg[k] = Array.isArray(cfg[k]) ? cfg[k].filter((w) => typeof w === 'string' && w.trim()).map((w) => w.toLowerCase()) : DEFAULTS[k];
     if (k === 'wakeWords' && !cfg[k].length) cfg[k] = DEFAULTS[k];
