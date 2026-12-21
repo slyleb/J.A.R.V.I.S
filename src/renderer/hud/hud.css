@@ -43,6 +43,7 @@ html.desk #brand .word { -webkit-app-region: drag; }
 #nav a:hover { color: var(--muted); border-color: var(--line); }
 #nav a.active { color: var(--cyan); border-color: var(--line2); text-shadow: 0 0 10px rgba(var(--rgb), calc(0.5 * var(--glow))); }
 #nav a.active em { color: var(--cyan); }
+[data-theme="stark"][data-mode="dark"] #nav a.active, [data-theme="stark"][data-mode="dark"] #nav a.active em { color: var(--orb); border-color: rgba(179, 209, 56, 0.6); text-shadow: 0 0 10px rgba(179, 209, 56, 0.5); }   /* active tab = sl's green */
 
 /* ---------- main / views ---------- */
 #main { position: relative; z-index: 1; height: 100vh; min-width: 0; }

@@ -87,7 +87,7 @@
 /* ---------- Stark: hot-rod red and gold ---------- */
 [data-theme="stark"][data-mode="dark"] {
   --bg: #0b0504; --rgb: 255, 178, 64; --cyan: #ffb240; --dim: #6b3a12;
-  --text: #ffe8cf; --muted: #c9946a; --faint: #84553a; --bright: #fff6ea;
+  --text: #ffe8cf; --muted: #c9946a; --faint: #f58737; --bright: #fff6ea;   /* faint = sl's orange (sl-dark "claude"): labels must read over the backdrop */
   --amber: #ffd27a; --green: #ffcf5c; --red: #ff3b2f; --grey: #7c6a60;
   --panel-bg: rgba(40, 12, 6, 0.5); --pop-bg: #120705; --field-bg: #170906;
   --bg-glow: rgba(170, 40, 20, 0.25); --bg-grad: linear-gradient(180deg, #120605, #0b0504 60%, #070303);
