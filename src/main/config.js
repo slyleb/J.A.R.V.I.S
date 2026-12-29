@@ -7,6 +7,12 @@ const path = require('path');
 
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
+// Folder the brain's own Claude Code chats run in, so they stay out of the home session list.
+// Falls back to HOME when the folder is missing.
+const SESSIONS_DIR = (() => {
+  const d = process.env.JARVIS_SESSIONS_DIR || path.join(HOME, 'Claude', 'Projects', 'jarvis', 'jarvis_recurring');
+  return fs.existsSync(d) ? d : HOME;
+})();
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
 const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'beeperToken']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
@@ -312,7 +318,7 @@ function findProjectRoot(start) {
 }
 
 module.exports = {
-  HOME, STATE_DIR, CONFIG_FILE, DEFAULTS, SECRET_KEYS,
+  HOME, STATE_DIR, SESSIONS_DIR, CONFIG_FILE, DEFAULTS, SECRET_KEYS,
   LOG_FILE: path.join(STATE_DIR, 'jarvis.log'),
   SESSION_FILE: path.join(STATE_DIR, 'brain-session.txt'),
   BRAIN_SESSIONS_FILE: path.join(STATE_DIR, 'brain-sessions.txt'),
